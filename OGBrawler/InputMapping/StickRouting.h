@@ -50,6 +50,11 @@ inline bool inBackStopZone(const glm::vec2& move, float moveDeadzone, float back
 		simFrame::fromForwardRight(stickForward, 0.f), kBackShortcutStep, moveDeadzone);
 }
 
+inline bool rightStickNeutral(const glm::vec2& rightStick, float moveDeadzone)
+{
+	return glm::dot(rightStick, rightStick) <= moveDeadzone * moveDeadzone;
+}
+
 inline LogicalSticks routeSticks(
 	const StickSources& sources,
 	dAttackMachineSimulation::MovementScheme scheme,
@@ -60,9 +65,7 @@ inline LogicalSticks routeSticks(
 {
 	if (scheme == dAttackMachineSimulation::MovementScheme::AimRelativeSwapped)
 	{
-		const bool rightStickNeutral =
-			glm::dot(sources.rightStick, sources.rightStick) <= moveDeadzone * moveDeadzone;
-		if (!(rightStickNeutral && feedsAim))
+		if (!(rightStickNeutral(sources.rightStick, moveDeadzone) && feedsAim))
 		{
 			const glm::vec2 move = clampUnit(sources.moveKeys + sources.rightStick);
 			if (inBackStopZone(move, moveDeadzone, backStopMaxMagnitude))
@@ -125,6 +128,120 @@ inline glm::vec3 cameraRelativeDirection(const glm::vec3& camForward, const glm:
 	glm::vec3 normalizedDirection = glm::normalize(inputDirection);
 	glm::vec4 direction4(normalizedDirection, 0.f);
 	return glm::vec3(camRotationMatrix * direction4);
+}
+
+struct RoutingSettings
+{
+	dAttackMachineSimulation::MovementScheme scheme;
+	bool legacySwap;
+	bool feedsAim;
+	float moveDeadzone;
+	float aimDeadzone;
+	float backStopMaxMagnitude;
+};
+
+struct DirectionSources
+{
+	StickSources sticks;
+	glm::vec3 camForward;
+	glm::vec3 mouseAim;
+	bool blockLook;
+	bool lastInputWasGamepad;
+	std::optional<glm::vec3> lastAim;
+};
+
+inline constexpr float kMinMoveReferenceLength = 1e-4f;
+inline constexpr float kMinMouseAimLength = 0.2f;
+
+inline bool holdsLastAim(
+	const StickSources& sources,
+	dAttackMachineSimulation::MovementScheme scheme,
+	bool feedsAim,
+	bool lastInputWasGamepad,
+	float moveDeadzone,
+	float aimDeadzone,
+	float backStopMaxMagnitude)
+{
+	if (scheme != dAttackMachineSimulation::MovementScheme::AimRelativeSwapped || !feedsAim || !lastInputWasGamepad)
+		return false;
+	const bool legacySwapIgnoredBySwappedScheme = false;
+	const LogicalSticks routed =
+		routeSticks(sources, scheme, legacySwapIgnoredBySwappedScheme, feedsAim, moveDeadzone, backStopMaxMagnitude);
+	if (glm::length(routed.aim) > aimDeadzone)
+		return false;
+	return !rightStickNeutral(sources.rightStick, moveDeadzone) || !(glm::length(routed.move) > moveDeadzone);
+}
+
+inline bool aimRelativeIdleHoldsLastAim(
+	const StickSources& sources,
+	dAttackMachineSimulation::MovementScheme scheme,
+	bool legacySwap,
+	bool feedsAim,
+	bool lastInputWasGamepad,
+	float moveDeadzone,
+	float aimDeadzone,
+	float backStopMaxMagnitude)
+{
+	if (scheme != dAttackMachineSimulation::MovementScheme::AimRelative || !feedsAim || !lastInputWasGamepad)
+		return false;
+	const LogicalSticks routed = routeSticks(sources, scheme, legacySwap, feedsAim, moveDeadzone, backStopMaxMagnitude);
+	return !(glm::length(routed.aim) > aimDeadzone) && !(glm::length(routed.move) > moveDeadzone);
+}
+
+inline glm::vec3 moveDirectionWorld(const DirectionSources& sources, const RoutingSettings& settings);
+
+inline glm::vec3 aimDirection(const DirectionSources& sources, const RoutingSettings& settings)
+{
+	if (const std::optional<glm::vec3> lookAim = cameraLookAim(settings.scheme, sources.blockLook, sources.camForward))
+		return *lookAim;
+
+	const LogicalSticks routed = routeSticks(sources.sticks, settings.scheme, settings.legacySwap, settings.feedsAim,
+		settings.moveDeadzone, settings.backStopMaxMagnitude);
+	const glm::vec3 aimStick3 = simFrame::fromForwardRight(routed.aim, 0.f);
+	if (glm::length(aimStick3) > settings.aimDeadzone)
+	{
+		glm::vec3 aimReference = sources.camForward;
+		if (settings.scheme == dAttackMachineSimulation::MovementScheme::MoveRelativeAim)
+		{
+			const glm::vec3 moveDir = moveDirectionWorld(sources, settings);
+			if (glm::length(moveDir) > kMinMoveReferenceLength)
+				aimReference = moveDir;
+		}
+		return cameraRelativeDirection(aimReference, aimStick3);
+	}
+
+	const bool holdAim = holdsLastAim(sources.sticks, settings.scheme, settings.feedsAim, sources.lastInputWasGamepad,
+		settings.moveDeadzone, settings.aimDeadzone, settings.backStopMaxMagnitude)
+		|| aimRelativeIdleHoldsLastAim(sources.sticks, settings.scheme, settings.legacySwap, settings.feedsAim,
+			sources.lastInputWasGamepad, settings.moveDeadzone, settings.aimDeadzone, settings.backStopMaxMagnitude);
+	if (holdAim && sources.lastAim.has_value())
+		return *sources.lastAim;
+
+	const glm::vec3 moveStick3 = simFrame::fromForwardRight(routed.move, 0.f);
+	if (!holdAim && settings.feedsAim && sources.lastInputWasGamepad && glm::length(moveStick3) > settings.moveDeadzone)
+		return cameraRelativeDirection(sources.camForward, moveStick3);
+
+	if (glm::length(sources.mouseAim) > kMinMouseAimLength)
+		return glm::normalize(sources.mouseAim);
+	return glm::normalize(simFrame::flatten(sources.camForward));
+}
+
+inline glm::vec3 moveDirectionWorld(const DirectionSources& sources, const RoutingSettings& settings)
+{
+	const LogicalSticks routed = routeSticks(sources.sticks, settings.scheme, settings.legacySwap, settings.feedsAim,
+		settings.moveDeadzone, settings.backStopMaxMagnitude);
+	if (glm::length(routed.move) < settings.moveDeadzone)
+		return glm::vec3(0.f, 0.f, 0.f);
+
+	const glm::vec3 moveStick3 = simFrame::fromForwardRight(routed.move, 0.f);
+	if (dAttackMachineSimulation::isAimRelativeFamily(settings.scheme))
+	{
+		const bool aimStickActive = glm::length(routed.aim) > settings.aimDeadzone;
+		const bool gamepadAimFallback = settings.feedsAim && !aimStickActive && sources.lastInputWasGamepad;
+		if (!gamepadAimFallback)
+			return cameraRelativeDirection(aimDirection(sources, settings), moveStick3);
+	}
+	return cameraRelativeDirection(sources.camForward, moveStick3);
 }
 
 inline constexpr float kMoveKeysZeroTolerance = 1e-4f;

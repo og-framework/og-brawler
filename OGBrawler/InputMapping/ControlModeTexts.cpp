@@ -38,7 +38,8 @@ const std::vector<ControlModeEntry>& controlModeEntries()
 				"Aim: the mouse cursor, or the right stick (camera-relative).",
 				"Move (movement keys / left stick): relative to your aim;",
 				"  up walks toward it, left and right strafe around it.",
-				"Gamepad: right stick released, the left stick moves and aims.",
+				"Gamepad: right stick released, the left stick moves and aims;",
+				"  both sticks released, the aim stays where it last pointed.",
 			},
 			{} },
 		{ &gameMapping::SetSchemeMoveRelativeAim, ControlModeKind::MovementScheme, MovementScheme::MoveRelativeAim,
@@ -56,6 +57,8 @@ const std::vector<ControlModeEntry>& controlModeEntries()
 			{
 				"As Aim-relative, with the gamepad sticks swapped:",
 				"  the right stick moves, the left stick aims.",
+				"The right stick never turns the aim; with the left stick",
+				"  released, the aim stays where it last pointed.",
 				"Keyboard and mouse work as in Aim-relative.",
 				"Gamepad: right stick released, the left stick moves and aims.",
 			},

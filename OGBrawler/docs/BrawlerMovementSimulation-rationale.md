@@ -2021,9 +2021,10 @@ ramp starts from whatever it finds. Noted, not handled here.
 > producer is back to its pre-task-4 form, so the first half is false again.
 >
 > **Now.** `UOGBrawlerInputCollectionComponent::buildMoveDirectionWorld` returns `(0,0,0)` while the
-> routed move stick is shorter than `g_moveStickDeadzone` (0.15f). Otherwise
-> `buildMoveDirectionWorldFor` returns `getInputDirectionInCameraSpace`'s result, which normalises
-> the input and then rotates it about Z only, so its length is 1. That holds for the gamepad, the
+> routed move stick is shorter than `g_moveStickDeadzone` (0.15f). Otherwise it returns
+> `dInput::stickRouting::cameraRelativeDirection`'s result (through `dInput::stickRouting::moveDirectionWorld`
+> since og-brawler-swapped-aim-hold task 1), which normalises the input and then rotates it about the up
+> axis only, so its length is 1. That holds for the gamepad, the
 > keyboard and the D-pad alike. ⇒ `stickDeflection` here is **{0, 1}**: a stick at 0.16 and a stick
 > at 1.0 both ask for full walk speed.
 >

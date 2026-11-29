@@ -69,8 +69,8 @@ this is the text that stood on it:
 > direction equal the movement direction. With no movement input, aim falls back to
 > camera-relative interpretation of the aim stick. UE-side only; sim doesn't read it.
 
-The branch that implements it is in `UOGBrawlerInputCollectionComponent::buildAimDirection`: the
-aim reference starts at the cached camera forward and is replaced by the move direction only
+The branch that implements it is in `dInput::stickRouting::aimDirection` (`InputMapping/StickRouting.h`), which
+`UOGBrawlerInputCollectionComponent::buildAimDirection` calls (§12): the aim reference starts at the cached camera forward and is replaced by the move direction only
 when there is one, which is the "falls back to camera-relative" half. Every reader of
 `g_movementScheme` is in the UE layer, and so is every writer except `SetVariable` (this
 header's named-pipe path); the simulation sees only the resulting directions.
@@ -82,6 +82,9 @@ source feeds is decided in one place, `dInput::stickRouting::routeSticks` in
 magnitude (§11) as parameters and reads no global. With the right stick at or inside the move deadzone and
 `g_gamepadMoveStickFeedsAim` on, that function routes this scheme exactly as it routes
 AimRelative with `g_swapMoveAndAimSticks` off, so the single-stick fallback is shared rather than reimplemented.
+With the right stick outside the move deadzone and the left stick in the aim deadzone, or with both sticks at rest,
+the aim holds its last direction instead of following the right stick or falling back (§12). AimRelative holds it
+too, on the gamepad with both sticks released (§13).
 `isAimRelativeFamily` is the test for "AimRelative or AimRelativeSwapped", for the call sites
 that treat the two alike.
 
@@ -131,6 +134,11 @@ deadzone or a D-pad move sets it; a WASD move with no D-pad direction held, or t
 mouse cursor travelling a few pixels, clears it. That is what makes the "keyboard+mouse is unaffected"
 half true rather than merely intended. Until og-attackstatetransition-cleanup task 13 any non-zero
 stick event set it, and a resting pad's drift broke that half (§10).
+
+In `AimRelativeSwapped`, while the right stick moves and the left stick is at rest, the held aim replaces this
+fallback, and with both sticks at rest it replaces the fall-through to the mouse aim or the camera forward (§12,
+og-brawler-swapped-aim-hold task 1). In `AimRelative`, with both sticks at rest, it replaces the same fall-through
+(§13, task 2). The toggle still gates both: off, the aim never holds.
 
 Since og-brawler-3rdControllerMode task 5, both toggles also shape one bit the simulation does
 see, still without the simulation reading either of them. `UOGBrawlerInputCollectionComponent::buildPlayerInput`
@@ -211,8 +219,9 @@ look stick keeps turning the solo orbit camera, and the aim is the camera's forw
 `dInput::stickRouting::cameraLookAim` in `InputMapping/StickRouting.h` is that decision as a pure
 function. It takes the scheme, the BlockLook button and a camera forward, and reads no global. It returns
 the unit horizontal part of the forward when the scheme is AimRelative and BlockLook is held, and
-`std::nullopt` otherwise. `UOGBrawlerInputCollectionComponent::buildAimDirection` calls it first, ahead
-of the aim stick, the move-stick fallback and the mouse; on `std::nullopt` the scheme's usual aim applies.
+`std::nullopt` otherwise. `dInput::stickRouting::aimDirection`, behind
+`UOGBrawlerInputCollectionComponent::buildAimDirection` (§12), calls it first, ahead of the aim stick, the held aim,
+the move-stick fallback and the mouse; on `std::nullopt` the scheme's usual aim applies.
 
 **Since task 12, BlockLook is a toggle.** The 5 key or gamepad Y flips look mode once per press, and it
 starts off for a new pawn. "Held" in this section therefore means "look mode is on", and the parameter
@@ -257,6 +266,8 @@ straight down has none.
   camera, so the aim is the iso camera's forward, the top of the screen, and the look stick does not aim
   while BlockLook is held. The keyboard-and-mouse path already behaved this way: BlockLook clears the
   mouse aim, and the last fallback of `buildAimDirection` is the flattened camera forward.
+* **After look mode ends** with both sticks released, on the gamepad, the aim keeps the camera-look aim it had
+  (the idle hold, §13) instead of falling back to the mouse aim or the camera forward.
 * **Threads.** `buildAimDirection` also runs for the sim input, on the physics thread. Since og-input-latency
   task P5-15 it runs there on the input sample, so it reads the sample's copies of `m_blockLook` and the
   camera forward, published once per frame, and not the members the input handler writes on the game
@@ -392,8 +403,258 @@ are unchanged, because the zone acts only on the client's input shaping.
 **A side effect in one sub-case.** With the left stick released and the gamepad latch set,
 `buildAimDirection` derives the aim from the move stick, so a light back pull used to turn the brawler
 and walk it toward the camera, and it never matched the back step (the move was along the aim). Inside
-the zone that pull now reads as centred too: the brawler stands, and the aim falls back to the mouse or
-the camera forward.
+the zone that pull now reads as centred too: the brawler stands. Until og-brawler-swapped-aim-hold task 1 the
+aim then fell back to the mouse or the camera forward; it now holds its last direction (§12).
 
 `StickRoutingTest.cpp` (the cases tagged [BackStop]) and `GuardFreezeRequestTest.cpp` in
 og-brawler-tests pin the rule.
+
+## 12. The held aim in AimRelativeSwapped
+
+Origin: og-brawler-swapped-aim-hold task 1 (a user request and the user's decisions, 2026-11-28).
+
+**The user's rule, in their words.** "the right stick only turns the aim if the left stick is in deadzone. But even
+when the left stick is in deadzone the right stick should only control the movement direction." The decisions that
+came with it: while the left stick is in its deadzone and the right stick moves, the aim keeps its last direction,
+where it last pointed before the right stick took over; the movement direction does not change from what it was; and
+the left stick alone, with the right stick released, still moves and aims.
+
+**The user's second ruling, "Hold aim through idle too"** (2026-11-28, on the first version's idle behaviour). In
+this scheme, on the gamepad, the aim changes only when the player aims, with the left stick or the mouse. Releasing
+both sticks keeps the last aim instead of falling back to the camera's forward direction, so aiming with the left
+stick, releasing it, waiting, then moving with the right stick keeps where the left stick pointed. Before any aim
+exists, the aim is the old fallback.
+
+**Why the hold exists.** Before this task the aim changed without the player aiming in three places, all with the
+left stick at rest:
+
+* the gamepad fallback (§4): with the aim stick below `g_aimStickDeadzone`, `g_gamepadMoveStickFeedsAim` on and the
+  gamepad latch set (§10), the aim was the routed move stick turned relative to the camera. In this scheme's main
+  branch the routed move stick is the movement keys plus the right stick, so the right stick turned the aim;
+* the back-stop zone (§11): a light pull back routes to a zero move, so the fallback did not apply and the aim fell
+  through to the mouse aim or the flattened camera forward. The pull turned the aim away from where it pointed;
+* both sticks at rest (the second ruling): no stick aimed and the fallback did not apply, so the aim fell through to
+  the mouse aim or the flattened camera forward.
+
+The hold replaces exactly those three paths: the aim keeps the direction it already had.
+
+**The decision.** `dInput::stickRouting::holdsLastAim` in `InputMapping/StickRouting.h` decides it as a pure function
+of the stick sources, the scheme, the fallback toggle, the gamepad latch, the two deadzones and the back-stop
+magnitude, which it needs only to route the sticks through `routeSticks`; it reads no global. It is true when all of
+these hold:
+
+* the scheme is `AimRelativeSwapped`;
+* `feedsAim` and `lastInputWasGamepad` are both true. They are the two gates of the fallback the hold replaces. With
+  either off the fallback never applied and the right stick never reached the aim, so the aim stays the mouse aim or
+  the camera forward, as before. Keyboard and mouse are therefore untouched, and `g_gamepadMoveStickFeedsAim` off
+  means what it meant;
+* the routed aim stick is at rest: its length is at most `aimDeadzone`, the complement of the aim stick's `>` test.
+  In row 3 the routed aim stick is the left stick; in row 4 it is the right stick;
+* and either the right stick drives the move, or the player is idle:
+  * the right stick drives the move when `rightStickNeutral(rightStick, moveDeadzone)` is false. `routeSticks` uses
+    the same function for its own row 3 / row 4 split, so the two cannot disagree on where the right stick takes
+    over. The back-stop zone lies inside row 3, so the hold applies there too;
+  * the player is idle when the routed move (in row 4, the movement keys plus the left stick) is not past the move
+    deadzone, so the move-stick fallback does not apply. With the left stick moving in row 4 the fallback still aims
+    along it, so the left stick alone still moves and aims. A D-pad move sets the latch and is part of the routed
+    move, so it aims along itself in row 4 as before.
+
+`routeSticks` ignores the legacy swap in this scheme, so the decision routes with `false` for it, named
+`legacySwapIgnoredBySwappedScheme`.
+
+**What the aim is.** `dInput::stickRouting::aimDirection` takes, in order: the camera-look aim (§9); the routed aim
+stick past its deadzone; then, while `holdsLastAim` (or, in AimRelative, `aimRelativeIdleHoldsLastAim`, §13) is
+true, `DirectionSources::lastAim` if there is one; otherwise
+the move-stick fallback, which is skipped while the hold applies; then the mouse aim, when its length is above
+`kMinMouseAimLength` (0.2); then the flattened camera forward. Before any aim exists, the hold therefore gives the old
+fallback without the move-stick path: the mouse aim if present, else the camera forward.
+
+**What counts as the mouse aiming.** The signal the tree already uses for active mouse input: the cursor latch
+(§10). Moving the cursor `kCursorLatchMinPixels` (8) from its anchor clears the gamepad latch, and with the latch
+clear the hold is off and the mouse aims as before. The mouse aim itself is not the signal: the cursor is deprojected
+onto the ground every frame whether or not the mouse moved, so a test on the mouse aim would let a plugged-in,
+untouched mouse override the hold forever. The cursor latch samples only the primary local player and only while
+look mode is off (§10). The next stick push past its deadzone sets the latch again, and the hold then keeps the
+mouse's last aim.
+
+**The last aim.** It is the aim the previous sample built. `UOGBrawlerInputCollectionComponent` keeps it in
+`m_lastAim`, one per component and so one per local player, on the game thread only. `updateGameThreadCache` stages
+the frame's sample, whose `lastAim` is copied from the member, and then sets the member to that sample's
+`buildAimDirection()`, when the sample has an input component. The step reads the published copy of the sample, and
+the game-thread accessors read a live sample made from the same member, so the sim input and the render echo build
+the same aim from the same inputs.
+
+Because the idle frames hold too, the aim survives any number of frames with both sticks released. The first version
+of this task held only while the right stick moved, so an idle frame handed the hold the mouse aim or the camera
+forward; the second ruling replaced that.
+
+**The movement is unchanged.** `moveDirectionWorld` turns the routed move relative to the aim only outside the gamepad
+fallback, `feedsAim && !aimStickActive && lastInputWasGamepad`. Whenever `holdsLastAim` is true that condition is true
+as well: the same toggle and latch, and the routed aim stick at rest by the same `length(routed.aim) > aimDeadzone`
+test. So the move stays camera-relative, exactly as before, and never turns around the held aim. In the idle case the
+routed move is at most the move deadzone, so `moveDirectionWorld` returns zero, or, at exactly the deadzone, a
+camera-relative move by the same argument. Turning it around the held aim would make
+the move follow an aim the right stick no longer changes; the movement test below fails on that edit.
+
+**Why the two direction builds moved into this header.** Until this task they were the bodies of
+`BrawlerInputSample::buildAimDirection` and `BrawlerInputSample::buildMoveDirectionWorld` (with a private helper,
+buildMoveDirectionWorldFor) in the Unreal module, which og-brawler-tests cannot link. The task's movement criterion
+needed the real move direction under test, so the bodies moved into `aimDirection` and `moveDirectionWorld`, over two
+plain structs: `DirectionSources` (the sample's copies and the last aim) and `RoutingSettings` (the routing globals,
+loaded by the caller). The Unreal methods are one-line wrappers. They load the globals in the file-local
+`loadRoutingSettings`, and `buildAimDirection` keeps its development-only unit-length `ensure`. Elsewhere in this
+file, `buildAimDirection` and `buildMoveDirectionWorld` name those wrappers; the branches they describe are now in
+`aimDirection` and `moveDirectionWorld`.
+
+Two literals moved with the code. `kMinMoveReferenceLength` (1e-4) is the `KINDA_SMALL_NUMBER` of the MoveRelativeAim
+reference test; a `static_assert` in `OGBrawlerInputCollectionComponent.cpp` keeps the two equal.
+`kMinMouseAimLength` is the mouse aim's 0.2 test.
+
+What differs from the old bodies, and why it does not change a result:
+
+* each call loads every routing global once; the old bodies loaded them at each use, and `getAimStick` and
+  `getMoveStick` each routed separately. With no global changed between the loads, the values are the same, and the
+  movement test compares them bit for bit;
+* the `ensure` checks the aim the wrapper returns. The aim `moveDirectionWorld` builds for itself is not checked a
+  second time; it is the same value the outer call checks.
+
+**The comments that stood on the old bodies.** They were checked before they moved (R0), and two were corrected.
+
+> Gamepad-only fallback: aim stick below deadzone AND move stick above its deadzone AND the most recent stick/move
+> input came from the gamepad (not WASD) AND the feature is enabled. Derives aim from the move stick (camera-relative
+> rotation). Paired with the matching fallback in buildMoveDirectionWorld so aim and move resolve to the same
+> camera-relative move-stick direction. Skipped for WASD-driven moves so mouse+kbd players keep their mouse aim while
+> moving.
+
+"The most recent stick/move input came from the gamepad" is the latch, which mouse movement also clears (§10). Since
+this task the fallback is also skipped while the hold applies.
+
+> Below the move-stick deadzone there is no meaningful direction — return zero so callers (sim PlayerInput, CMC Move)
+> do not normalize a near-zero vector into NaN. Sim consumers already handle a zero moveDirectionWorld via the existing
+> length-of-moveDirection safety check in integrate3.
+
+Two parts of this were stale. The "CMC Move" caller was deleted with the legacy movement path (movement-sim task 15).
+The length test that guards the movement's normalise is in `brawlerMovementSimulation::integrate`
+(`stickDeflection > 0.f`), not in `integrate3`.
+
+> Rotate around aim except in the gamepad-fallback case where aim was derived from the move stick (aim stick below
+> deadzone, last input was gamepad). In that one case rotating around it would be a self-reference, so fall through to
+> camera-relative — matching buildAimDirection's gamepad fallback so the move direction lines up with the
+> (move-stick-derived) aim direction.
+
+True for the fallback. While the hold applies, the same branch is taken, but the aim is the held one, not derived
+from the move stick, and the move stays camera-relative (above).
+
+The two other comments, on the camera-look aim and on MoveRelativeAim's reference, are §9 and the quote in §2.
+
+**The tests.** `StickRoutingTest.cpp` in og-brawler-tests, the cases tagged [AimHold]:
+
+* the decision: scheme 3 holds with the right stick moving (also in the back-stop zone and just past the move
+  deadzone) and the left stick at rest, up to exactly the aim deadzone; there is no hold with the left stick active,
+  with a neutral right stick and the left stick moving (row 4, as before), in schemes 0 and 2 (scheme 1's own idle
+  hold is §13), or with the fallback off or the latch on keyboard and mouse; before any aim the hold gives the mouse aim or the camera forward;
+* frame sequences in the component's order, where each frame's `lastAim` is the previous frame's aim: the left stick
+  aiming and then released while the right stick moves keeps the aim bit for bit; releasing the right stick and then
+  using the left stick alone aims as before;
+* the idle hold: aim with the left stick, release both sticks for 1, 2, 30 or 600 frames (with and without a mouse
+  aim, the left stick resting at zero, inside the deadzone or exactly on it), then push the right stick and pull it
+  into the back-stop zone: every frame keeps the left stick's aim. Clearing the latch (the mouse moving) gives the
+  mouse aim, as before, and the next stick push keeps it. Idle before any aim is the old fallback;
+* the movement: a transcription of cdff6e1's `routeSticks`, `buildAimDirection` and `buildMoveDirectionWorld` bodies,
+  with each global replaced by its `RoutingSettings` field, compared bit for bit with `routeSticks` and
+  `moveDirectionWorld` over 193,536 combinations (the four schemes, both toggles, the latch, look mode, four key
+  states, six left sticks, seven right sticks, two cameras, three mouse aims and three last aims). The aim is compared
+  too, wherever the hold does not apply. Three counters require the grid to reach the hold while moving, the hold
+  while idle (288 combinations, all with the move unchanged) and the aim-relative move. A fourth counts scheme 1's
+  idle hold (§13).
+
+Seen failing (task 1 and its rework): with `holdsLastAim` always false (the fallback restored), the six cases that
+need the hold fail and the movement grid passes; with the move turned around the held aim, the movement grid (2,016
+combinations) and the frame-sequence cases fail; with the idle clause dropped (idle falls back to the mouse aim or the
+camera forward), the four cases that need the idle hold fail, the new idle case among them, and the grid passes. `BrawlerControlsHudTextsTest.cpp` pins the scheme's help text
+(`ControlModeTexts-rationale.md` §5).
+
+## 13. The idle hold in AimRelative
+
+Origin: og-brawler-swapped-aim-hold task 2 (a user request, 2026-11-29).
+
+**The user's request, in their words.** "Could we make it so that mode 8 also keeps the last aim direction instead
+of snapping back to the camera direction?" Mode 8 is the key bound to `SetSchemeAimRelative`, which selects
+`MovementScheme::AimRelative`. The request was scoped to the idle case on the gamepad; everything else in this
+scheme is unchanged.
+
+**What changed.** Before this task, with both sticks released in AimRelative no stick aimed and the move-stick
+fallback (§4) did not apply, so the aim fell through to the mouse aim, when the deprojected cursor gave one, or the
+flattened camera forward. The aim snapped away from where the player had last aimed. Now, on the gamepad, it keeps
+the aim of the previous sample instead. It is the third replaced path of §12, the idle one, applied to this scheme.
+The other two stay as they were: here the fallback aims along the left stick, which is this scheme's "the left
+stick moves and aims", and the back-stop zone (§11) exists only in AimRelativeSwapped.
+
+**The decision.** `dInput::stickRouting::aimRelativeIdleHoldsLastAim` in `InputMapping/StickRouting.h`, a sibling
+of §12's `holdsLastAim`, so that the swapped scheme's decision and its tests stay exactly as they were. It is a pure
+function of the stick sources, the scheme, the legacy swap, the fallback toggle, the gamepad latch, the two
+deadzones and the back-stop magnitude; it reads no global. It is true when all of these hold:
+
+* the scheme is `AimRelative`;
+* `feedsAim` and `lastInputWasGamepad` are both true, the same two gates as §12's decision;
+* the sticks are routed with `routeSticks`, and the routed aim stick is not past `aimDeadzone` and the routed move
+  is not past `moveDeadzone`. It takes the legacy swap because this scheme honours it: with it off the routed move
+  is the movement keys plus the left stick and the routed aim is the right stick, and with it on the two are
+  exchanged (§4). "Both sticks released" therefore means both routed sticks, each against its own deadzone. A held
+  D-pad direction is part of the routed move, so it is not idle and the fallback aims along it, as before.
+
+`aimDirection` asks it beside `holdsLastAim`, at the same place in its order (§12): after the camera-look aim and the
+aim stick, ahead of the fallback, the mouse aim and the camera forward. With no last aim yet, the idle aim is the
+old fallback: the fallback cannot apply with the routed move at rest, so it is the mouse aim if present, else the
+camera forward.
+
+**What is unchanged, and why.**
+
+* **The right stick aims.** It is the routed aim stick, and the aim-stick branch comes before the hold. A right stick
+  past its deadzone makes the decision false as well.
+* **With the right stick released, the left stick moves and aims.** A left stick past the move deadzone makes the
+  routed move active, so the decision is false and the fallback aims along it. When it is released, the hold keeps
+  the direction it last aimed.
+* **Look mode aims where the camera faces (§9).** `cameraLookAim` comes first in `aimDirection`. The hold does not
+  change that branch, so the aim while look mode is on is the same as before. When look mode ends with both sticks
+  released, the last aim is that camera-look aim, so the hold keeps it.
+* **Keyboard and mouse with the latch off.** The decision is false without the latch, so the mouse aims as before.
+  As in §12, moving the cursor 8 pixels (`kCursorLatchMinPixels`) from its anchor clears the latch and ends the
+  hold; the next stick push past its deadzone sets it again.
+* **The movement direction and speed.** The decision implies the gamepad fallback of `moveDirectionWorld`: the same
+  toggle and latch, and the routed aim stick not past the aim deadzone, by the same `length(routed.aim) >
+  aimDeadzone` test on the same routed vector. So while the hold applies the move is camera-relative, never turned
+  around the held aim, as in §12. The routed move is at most the move deadzone, so the move is zero, or, at exactly
+  the deadzone, the same camera-relative move as before.
+  * This is why the decision requires `feedsAim`. Without that gate, with the fallback off and the left stick
+    exactly on the move deadzone, the move would turn around the held aim instead of the old one.
+* **Schemes 0, 2 and 3.** The decision is false outside AimRelative; scheme 3 still decides through `holdsLastAim`
+  alone.
+
+**The last aim** is the same member as §12's: `UOGBrawlerInputCollectionComponent::m_lastAim`, set from every staged
+sample with an input component, whatever the scheme. The component needed no change. One consequence: switching
+into AimRelative with both sticks released keeps the previous scheme's last aim. As in §12, the component survives
+a ring-out respawn, so the brawler respawns facing the aim it had before.
+
+**The tests.** `StickRoutingTest.cpp` in og-brawler-tests, six cases tagged [AimHold] and named "scheme 1":
+
+* the decision: true with both routed sticks at rest, up to exactly each deadzone, with and without the legacy swap
+  and with and without a mouse aim, where the aim is the held one and the old aim is not; false with either routed
+  stick active, with a D-pad direction held, with the fallback off, with the latch on keyboard and mouse, and in the
+  other three schemes;
+* frame sequences in the component's order: aim with the right stick, release both sticks for 1, 30 or 600 frames
+  (the sticks resting at zero, inside their deadzones, or the left stick exactly on the move deadzone): every frame
+  keeps the right stick's aim; move with the left stick and release it: the idle frames keep its last direction;
+* the right stick aims, and the left stick alone moves and aims, as before;
+* look mode aims where the camera faces, as before, and the idle frames after it keep that aim;
+* with the latch off the mouse aims, as before; idle before any aim is the old fallback; with the fallback off the
+  aim is as before.
+
+Every frame-sequence case also compares the move with the cdff6e1 transcription of §12, frame by frame. The
+193,536-case grid of §12 excludes this hold from its aim comparison only where a last aim exists, and counts it: 204
+combinations (scheme 1, the fallback on, the latch set, look mode off, the idle routed sticks of the grid, two
+cameras, three mouse aims and the two present last aims). The move is unchanged in all of them.
+
+Seen failing (task 2): with `aimRelativeIdleHoldsLastAim` always false (idle falls back to the mouse aim or the camera
+forward), the six scheme 1 cases fail and the grid passes. `BrawlerControlsHudTest.cpp` pins the scheme's help text
+(`ControlModeTexts-rationale.md` §5).

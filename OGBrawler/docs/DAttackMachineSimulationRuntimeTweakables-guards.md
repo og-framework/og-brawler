@@ -103,8 +103,11 @@ moved text; this list is the maintained one, and a new reader is added **here**.
 `grep -rn "g_moveStickDeadzone\|g_aimStickDeadzone"` over `Source/` and `Plugins/OGBrawler/Source/`,
 tests and writers excluded:
 
-* `g_moveStickDeadzone` — `UOGBrawlerInputCollectionComponent`: `buildAimDirection`,
-  `buildMoveDirectionWorld`, the file-local `routeRawSticks` behind `getMoveStick` /
+* `g_moveStickDeadzone` — `UOGBrawlerInputCollectionComponent`: the file-local `loadRoutingSettings`
+  behind `buildAimDirection` and `buildMoveDirectionWorld`, which passes it to
+  `dInput::stickRouting::aimDirection` and `dInput::stickRouting::moveDirectionWorld` (since
+  og-brawler-swapped-aim-hold task 1; `updateGameThreadCache` calls `buildAimDirection` once per frame for
+  the held aim), the file-local `routeRawSticks` behind `getMoveStick` /
   `getAimStick` (it passes the value to `dInput::stickRouting::routeSticks` as the
   right-stick-neutral threshold of `AimRelativeSwapped` and the lower bound of its back-stick stop zone), and `buildPlayerInput`, which loads it once and passes
   that one value to both the `resolveTriggeredActionId` call and
@@ -113,12 +116,13 @@ tests and writers excluded:
   `dInput::stickRouting::lastInputWasGamepadAfterStick` as the left stick's latch threshold
   (og-attackstatetransition-cleanup task 13). `OGBrawlerSimulatableComponent`: the `pollInputHistory` and
   `captureRowFieldsOf` calls.
-* `g_aimStickDeadzone` — `UOGBrawlerInputCollectionComponent`: `buildAimDirection`,
-  `buildMoveDirectionWorld`, and `onAim`, which passes it to the same latch function as the right
-  stick's threshold (og-attackstatetransition-cleanup task 13).
+* `g_aimStickDeadzone` — `UOGBrawlerInputCollectionComponent`: the same `loadRoutingSettings` behind
+  `buildAimDirection` and `buildMoveDirectionWorld`, and `onAim`, which passes it to the same latch
+  function as the right stick's threshold (og-attackstatetransition-cleanup task 13).
 
-`routeSticks`, `guardFreezeRequested` and `lastInputWasGamepadAfterStick` read no global; they take the
-deadzone as a parameter, so they are not readers. Neither is `BrawlerInputHistoryVisualization.h`, whose deadzone is a parameter too.
+`routeSticks`, `guardFreezeRequested`, `lastInputWasGamepadAfterStick`, `aimDirection`, `moveDirectionWorld`,
+`holdsLastAim`, `aimRelativeIdleHoldsLastAim` (og-brawler-swapped-aim-hold task 2) and `rightStickNeutral` read
+no global; they take the deadzone as a parameter, so they are not readers. Neither is `BrawlerInputHistoryVisualization.h`, whose deadzone is a parameter too.
 
 ⛔ **Not convertible to a compile-time check.** The claim is a statement about *who reads a
 global across translation units*, and nothing in a header can count that. Probe arm CAND 5 adds

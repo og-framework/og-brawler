@@ -125,5 +125,7 @@ Seen failing: a helper that ignores its normal and uses `(0, 0, 1)` fails the 30
 * A ray that meets the plane behind the camera still gives an aim away from the cursor, as the horizontal plane did;
   the task keeps today's two rejects and adds none.
 * The reject paths still write a zero aim (the caller's `value_or`), which `UOGBrawlerInputCollectionComponent::buildAimDirection`
-  still treats as no mouse aim (its 0.2 length test) and replaces with the camera forward.
+  still treats as no mouse aim (its 0.2 length test) and replaces with the camera forward, or, on the gamepad in
+  Aim-relative and its swapped-sticks variant, with the held aim (`DAttackMachineSimulationRuntimeTweakables-rationale.md`
+  §12 and §13, og-brawler-swapped-aim-hold).
 * The aim is an input value only: the wire carries the same 12-byte aim field, so there is no wire or version change.

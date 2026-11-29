@@ -114,16 +114,34 @@ when task 2 wrote them; when that code changes, this is the list of sentences to
   point; with the right stick the aim is a fixed direction and a strafe is a straight sideways walk.
 * **Aim lines**: `UOGBrawlerInputCollectionComponent::buildAimDirection` takes, in order, the routed
   aim stick past its deadzone (relative to the camera, or in Aim follows move relative to the move
-  direction when there is one, else the camera: "camera-relative when still"), then the gamepad
-  fallback below, then the mouse aim, then the flattened camera forward.
+  direction when there is one, else the camera: "camera-relative when still"), then the held aim of
+  the swapped-sticks scheme and of Aim-relative below, then the gamepad fallback below, then the
+  mouse aim, then the flattened camera forward. Since og-brawler-swapped-aim-hold task 1 that order is
+  `dInput::stickRouting::aimDirection`'s, which `buildAimDirection` calls.
 * **"Gamepad: right stick released, ..."**: the gamepad fallback. With the aim stick released, the
   last input from the gamepad and the move stick past its deadzone, the aim is the move stick turned
   relative to the camera. In Camera-relative and Aim follows move the move is turned relative to the
   camera too, so you aim where you walk. In the Aim-relative family `buildMoveDirectionWorld` drops to
   camera-relative in exactly that case, so the left stick both moves and aims.
+* **Aim-relative, "...; both sticks released, the aim stays where it last pointed"**
+  (og-brawler-swapped-aim-hold task 2, the user's request): with the gamepad latch set and the
+  fallback on, while neither routed stick is past its deadzone,
+  `dInput::stickRouting::aimRelativeIdleHoldsLastAim` is true and `aimDirection` returns the aim of
+  the previous input sample instead of the mouse aim or the camera forward. The movement is
+  unchanged. Moving the mouse clears the latch, so the mouse aims again; look mode still aims where
+  the camera faces. Before any aim exists the idle aim is the old one
+  (`DAttackMachineSimulationRuntimeTweakables-rationale.md` §13).
 * **Swapped sticks**: `dInput::stickRouting::routeSticks` gives the move to the movement keys plus the
   right stick and the aim to the left stick, except while the right stick is released (with the
   fallback on), when the left stick is the move again and the fallback above makes it aim as well.
+* **Swapped sticks, "The right stick never turns the aim; with the left stick released, the aim
+  stays where it last pointed"** (og-brawler-swapped-aim-hold task 1 and its rework, the user's rule
+  and ruling): with the gamepad latch set, while the left stick is inside the aim deadzone and either
+  the right stick is outside the move deadzone or both sticks are at rest,
+  `dInput::stickRouting::holdsLastAim` is true and `aimDirection` returns the aim of the previous input
+  sample, in the back-stop zone too. The movement is unchanged. Moving the mouse clears the latch, so
+  the mouse aims again. Before any aim exists the hold gives the mouse aim or the camera forward
+  (`DAttackMachineSimulationRuntimeTweakables-rationale.md` §12).
 
 ## 6. What the tests pin
 
@@ -133,3 +151,12 @@ two entries share one, and that `findControlModeEntry` finds each entry and noth
 scheme entry per `MovementScheme` enumerator, each paired with its shortcut action as shipped; one
 camera-look entry with both bodies and one legend-toggle entry with none; and the string rules of §4.
 Each case was seen failing against a poisoned table when task 2 added it.
+
+Since og-brawler-swapped-aim-hold task 1 one more case pins the swapped-sticks entry's lines word for
+word, so the help text and the held aim change together. It was seen failing on the entry as it stood
+before that task.
+
+Aim-relative's lines are pinned word for word by `Visualization/BrawlerControlsHudTest.cpp`, in the
+case that checks the default open legend (Aim-relative is the shipped scheme). Since
+og-brawler-swapped-aim-hold task 2 it pins the "both sticks released" line, and it was seen failing
+on the entry as it stood before that task.
