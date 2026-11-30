@@ -117,7 +117,8 @@ member instantiated over `StdJoltEngineTraits`; MSVC accepts a dependent `get` w
 
 A host's game traits type derives from `BrawlerStdTraits<E>` and adds:
 
-* `using Game = BrawlerStdTraits<E>;`, or a type derived from it that replaces a hook (task 4's log callback, for one);
+* `using Game = BrawlerStdTraits<E>;`, or a type derived from it that adds or replaces hooks. og-brawler's own is
+  `BrawlerStdGame<E>` (`BrawlerStdGame-rationale.md`, og-brawler-bevy task 4b), which adds the game instance hooks below;
 * a `NetConfig` with `tickFrequencyHz` (and the wire token fragment where the host needs it; og-sim-net is not og-brawler's to
   include);
 * the specialization `SimulatableOwnerTraits<SimulatableBrawler>` naming the host's channel for both roles
@@ -125,14 +126,18 @@ A host's game traits type derives from `BrawlerStdTraits<E>` and adds:
   template, so a binary that also holds another one (og-brawler-tests' mock owners) has two definitions of one class (§6);
 * the host itself (og-sim-host's `StdSessionHost<GameTraits>`), its static world and its connection handling.
 
-Two things Unreal does that no Std host does yet, both outside this header:
+Two things Unreal does that this header does not, both closed outside it:
 
 * **After a brawler's bodies are created,** Unreal's roster (`BrawlerRosterUImpl::onBodiesCreated`) stamps the character bindings
   (the capsule's body id, which the hit detector, the hit routing and the attack machine read), seeds a teleport to the pawn's
-  capsule position, and on the authority takes a spawn slot. og-sim-host's Std port has a `bodiesCreated` hook with an empty body,
-  so a Std brawler has no character bindings and starts at its prototype's position.
+  capsule position, and on the authority takes a spawn slot. This struct is all-static and holds no per-session state, so these
+  are `BrawlerStdGame<E>::afterBodiesCreated` over og-brawler's `BrawlerRoster` (task 4b), with the spawn table's seed, the
+  pre-diet cap warning and the unregister release beside it. og-sim-host's Std port owns the game instance and calls them (task
+  4c). Before task 4c its `bodiesCreated` hook had an empty body, so a Std brawler had no character bindings and started at its
+  prototype's position.
 * **The park snap.** Unreal hands `kParkSnap` to the presenter (`UEPresentControls::fromConsoleVariables`); the Std port presents with
-  `PresentControls{}`, whose `parkSnap` is infinite.
+  `PresentControls{}` and the game's `kParkSnap` (task 4c; before it, `parkSnap` was infinite). `BrawlerStdGame<E>` inherits this
+  struct's `kParkSnap`, 500.
 
 ## §6 The test
 
