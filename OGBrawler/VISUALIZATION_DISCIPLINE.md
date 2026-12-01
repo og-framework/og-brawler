@@ -14,7 +14,7 @@ Here: `DAttackAimVisualization`, `DAttackRadialVisualization`,
 `OGBrawlerUEHUD` — the project's only screen-space drawing surface.
 
 ⚠ **This list is a reading aid, not the authority.** §4's lint prints its scanned
-set on every run (34 files today). A hand-maintained enumeration in prose is the thing
+set on every run (36 files today). A hand-maintained enumeration in prose is the thing
 that drifts; the run is the thing that does not.
 
 The input-history display adds six more, and they are `*Visualization*`-named for
@@ -180,7 +180,7 @@ Roots: **this directory** and **`Source/OGBrawlerUnreal`**. Filename globs:
 `VizPalette*` and `HumanoidTessellation*`. A glob matches a file's **name**, never its folder (Unreal's
 `VizPaletteUImpl.h` is scanned because its name matches `VizPalette*`). Since task 33 the lint also
 scans **every `.h` and `.cpp` under `Presentation/`**, whatever its name (its `-PresentationFolder`), so
-the presentation layer is covered as a folder, not file by file. 34 files today; the run prints all of
+the presentation layer is covered as a folder, not file by file. 36 files today; the run prints all of
 them.
 
 ⛔ **It was not always both.** Until 2026-08-25 the lint scanned this directory
