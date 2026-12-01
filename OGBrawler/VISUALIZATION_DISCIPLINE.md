@@ -14,7 +14,7 @@ Here: `DAttackAimVisualization`, `DAttackRadialVisualization`,
 `OGBrawlerUEHUD` — the project's only screen-space drawing surface.
 
 ⚠ **This list is a reading aid, not the authority.** §4's lint prints its scanned
-set on every run (26 files today). A hand-maintained enumeration in prose is the thing
+set on every run (34 files today). A hand-maintained enumeration in prose is the thing
 that drifts; the run is the thing that does not.
 
 The input-history display adds six more, and they are `*Visualization*`-named for
@@ -176,7 +176,12 @@ violation.
 ### What is scanned — BOTH halves, and how a new unit joins
 
 Roots: **this directory** and **`Source/OGBrawlerUnreal`**. Filename globs:
-`*Visualization*` and `*UEHUD*`. 26 files today; the run prints all of them.
+`*Visualization*`, `*UEHUD*`, and since og-brawler-bevy task 33 `*Presentation*`, `VizDrawList*`,
+`VizPalette*` and `HumanoidTessellation*`. A glob matches a file's **name**, never its folder (Unreal's
+`VizPaletteUImpl.h` is scanned because its name matches `VizPalette*`). Since task 33 the lint also
+scans **every `.h` and `.cpp` under `Presentation/`**, whatever its name (its `-PresentationFolder`), so
+the presentation layer is covered as a folder, not file by file. 34 files today; the run prints all of
+them.
 
 ⛔ **It was not always both.** Until 2026-08-25 the lint scanned this directory
 alone, so **no** file under `Source/OGBrawlerUnreal` was in its set — including the
@@ -187,12 +192,14 @@ the UE half was covered by hand greps in review instead.
 Two guards keep the scanned set honest, and both fail with exit **2** (configuration
 error) rather than passing quietly:
 
-- a configured root that does not exist;
-- a configured root that matches **no** file — the failure mode that lets a scan
-  shrink to nothing while the report still reads "clean".
+- a configured root, or presentation folder, that does not exist;
+- a configured root that matches **no** file, or a presentation folder that holds no
+  `.h` or `.cpp` — the failure mode that lets a scan shrink to nothing while the
+  report still reads "clean".
 
 **Contract:** a presentation translation unit is covered **iff its filename matches a
-glob**. Name it `*Visualization*`, or add its glob in the same change. `*UEHUD*` is
+glob, or it lives under `Presentation/`**. Put it there, name it `*Visualization*`, or
+add its glob in the same change. `*UEHUD*` is
 there because `OGBrawlerUEHUD` — the project's only screen-space drawing surface, and
 a visualization unit in every sense this document cares about — carries no
 `Visualization` in its name, and scanning the UE root on the name glob alone would

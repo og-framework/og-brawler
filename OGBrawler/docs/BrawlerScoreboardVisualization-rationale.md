@@ -275,7 +275,7 @@ gather copies in the three channels `AOGBrawlerUECharacter::GetBrawlerColor` ret
 
 ⛔ **That source is already on every peer.** No colour replicates (since og-input-latency
 P7-4): `GetBrawlerColor()` derives it on each peer from the replicated sim id, as entry
-`(id - 1) % 10` of the character file's 10-entry `kBrawlerPalette`. The id replicates with a
+`(id - 1) % 10` of og-brawler's 10-entry `vizPalette::kBrawlerPalette`. The id replicates with a
 plain `DOREPLIFETIME`, deliberately **not** `COND_OwnerOnly`, because every client must learn
 every character's id (`OGBrawlerUECharacter-guards.md` G-10), so a client's board draws real
 tints rather than a column of white. The id travels exactly like the score does, which is why
@@ -605,8 +605,8 @@ Stated explicitly rather than left to be inferred, because it is the first colou
 board that is not a constant.
 
 `scoreboardRowSwatch` is a per-character **runtime tint**: it returns a value that was carried
-in on the row, picked by the sim id from `kBrawlerPalette` over in the UE character
-file, and this header neither names an entry of that palette nor selects between entries.
+in on the row, picked by the sim id from `vizPalette::kBrawlerPalette`
+(`Presentation/VizPalette.h`), and this header neither names an entry of that palette nor selects between entries.
 
 The lint's subject is *a function that switches on an enumerator*, because that is the shape
 whose arms can silently fall out of step with a legend table listing the enumerator names. A
