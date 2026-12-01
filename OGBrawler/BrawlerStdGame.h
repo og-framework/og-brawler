@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <utility>
@@ -17,11 +18,16 @@
 #include "OGBrawler/BrawlerRoster.h"
 #include "OGBrawler/BrawlerStdTraits.h"
 #include "OGBrawler/OGBrawlerLog.h"
+#include "OGBrawler/SessionConstants.h"
+#include "OGBrawler/SimCharacterId.h"
+#include "OGBrawler/LocalPlayers/BrawlerSeatPolicy.h"
 
 struct BrawlerStdGameConfig
 {
 	std::vector<brawlerRingout::LevelSpawnPoint> spawnPlacements;
 	std::optional<float>                         killPlaneHeight;
+	int                                          maxPlayers            = og::brawler::session::hardPlayerCeiling;
+	int                                          maxLocalPerConnection = og::brawler::session::maxLocalPlayersPerClient;
 };
 
 template <typename EngineTraitsT>
@@ -34,7 +40,9 @@ public:
 	using Simulatable                = typename Base::Simulatable;
 	using AuthorityPresentationSlice = typename Base::AuthorityPresentationSlice;
 
-	BrawlerStdGame() = default;
+	using PoseLookup = std::function<std::optional<glm::vec3>(uint32_t simId)>;
+
+	BrawlerStdGame();
 	explicit BrawlerStdGame(Config config);
 
 	void beforeWorldBuild(bool isAuthority, bool compositionExists, StaticData& staticData);
@@ -44,27 +52,40 @@ public:
 	void onUnregistered(uint32_t simId);
 	void presentAuthoritySlice(uint32_t simId, const AuthorityPresentationSlice& slice);
 
+	std::optional<std::pair<uint32_t, Simulatable>> seatEntity(uint32_t connection, uint8_t localIndex, const PoseLookup& poseOf);
+
 	void placeAt(uint32_t simId, const glm::vec3& position);
 	std::optional<glm::vec3> spawnPositionOf(uint32_t simId) const;
 
 	const BrawlerRoster& roster() const;
+	const brawlerSeatPolicy::BrawlerSeatPolicy& seatPolicy() const;
 
 private:
 	Config                                                 m_config;
 	BrawlerRoster                                          m_roster;
+	brawlerSeatPolicy::BrawlerSeatPolicy                   m_seatPolicy;
+	const StaticData*                                      m_staticData = nullptr;
 	std::array<glm::vec3, brawlerRingout::kMaxSpawnPoints> m_spawnPoints{};
 	brawlerRingout::LevelSpawnSeed                         m_seed;
 	float                                                  m_killPlaneHeight = 0.f;
 	bool                                                   m_isAuthority = false;
 	std::map<uint32_t, glm::vec3>                          m_placements;
 	std::map<uint32_t, glm::vec3>                          m_spawnPositions;
+	std::map<uint32_t, std::pair<uint32_t, uint8_t>>       m_seatOfSimId;
 };
 
 OGSIM_OPTIMIZE_OFF
 
 template <typename EngineTraitsT>
+inline BrawlerStdGame<EngineTraitsT>::BrawlerStdGame()
+	: BrawlerStdGame(Config{})
+{
+}
+
+template <typename EngineTraitsT>
 inline BrawlerStdGame<EngineTraitsT>::BrawlerStdGame(Config config)
 	: m_config(std::move(config))
+	, m_seatPolicy(m_config.maxPlayers, m_config.maxLocalPerConnection)
 {
 }
 
@@ -75,6 +96,7 @@ inline void BrawlerStdGame<EngineTraitsT>::beforeWorldBuild(bool isAuthority, bo
 	m_spawnPoints     = m_seed.spawnPoints;
 	m_killPlaneHeight = staticData.m_ringoutStaticData.killPlaneHeight;
 	m_isAuthority     = isAuthority;
+	m_staticData      = &staticData;
 }
 
 template <typename EngineTraitsT>
@@ -107,6 +129,9 @@ inline void BrawlerStdGame<EngineTraitsT>::afterSessionConfigured(bool isAuthori
 		OGBLOG_G("[Warning][Ringout.spawnPoints]   slot %u -> (%.4f, %.4f, %.4f) [%s]",
 			slot, point.x, point.y, point.z, slot < m_seed.levelSlotCount ? "level" : "authored");
 	}
+
+	if (isAuthority)
+		OGBLOG_G("%s", m_seatPolicy.admissionLine().c_str());
 }
 
 template <typename EngineTraitsT>
@@ -152,11 +177,47 @@ inline void BrawlerStdGame<EngineTraitsT>::onUnregistered(uint32_t simId)
 	m_roster.forgetCharacter(simId);
 	m_placements.erase(simId);
 	m_spawnPositions.erase(simId);
+	if (const auto seat = m_seatOfSimId.find(simId); seat != m_seatOfSimId.end())
+	{
+		m_seatPolicy.vacate(seat->second.first, seat->second.second);
+		m_seatOfSimId.erase(seat);
+	}
 }
 
 template <typename EngineTraitsT>
 inline void BrawlerStdGame<EngineTraitsT>::presentAuthoritySlice(uint32_t, const AuthorityPresentationSlice&)
 {
+}
+
+template <typename EngineTraitsT>
+inline std::optional<std::pair<uint32_t, typename BrawlerStdGame<EngineTraitsT>::Simulatable>> BrawlerStdGame<EngineTraitsT>::seatEntity(
+	uint32_t connection, uint8_t localIndex, const PoseLookup& poseOf)
+{
+	OG_CHECK(m_roster.seeded() && m_isAuthority && m_staticData != nullptr,
+		"BrawlerStdGame::seatEntity: a seat is the authority's, granted by the seat desk after beforeWorldBuild; a client's "
+		"characters come from the roster with the authority's ids");
+	if (static_cast<int>(localIndex) >= m_seatPolicy.maxLocalPerConnection())
+	{
+		OGBLOG_G("[Error][Admission] conn=%u index=%u is not below maxLocalPerConnection=%d: the seat desk's config and the "
+				 "game's disagree; no character",
+			connection, static_cast<unsigned>(localIndex), m_seatPolicy.maxLocalPerConnection());
+		return std::nullopt;
+	}
+	const std::optional<SimCharacterId> allocated = m_seatPolicy.allocateSimId();
+	if (!allocated.has_value())
+		return std::nullopt;
+	const uint32_t simId = static_cast<uint32_t>(*allocated);
+	m_seatPolicy.recordSeat(connection, localIndex, *allocated);
+	m_seatOfSimId[simId] = std::make_pair(connection, localIndex);
+	if (localIndex > 0u)
+	{
+		std::optional<glm::vec3> primaryPose;
+		if (const std::optional<SimCharacterId> primary = m_seatPolicy.simIdOf(connection, 0u); primary.has_value() && poseOf)
+			primaryPose = poseOf(static_cast<uint32_t>(*primary));
+		if (const std::optional<glm::vec3> position = m_seatPolicy.joinerPosition(localIndex, primaryPose, {}))
+			placeAt(simId, *position);
+	}
+	return std::make_pair(simId, Base::makeSimulatable(*m_staticData));
 }
 
 template <typename EngineTraitsT>
@@ -181,6 +242,12 @@ template <typename EngineTraitsT>
 inline const BrawlerRoster& BrawlerStdGame<EngineTraitsT>::roster() const
 {
 	return m_roster;
+}
+
+template <typename EngineTraitsT>
+inline const brawlerSeatPolicy::BrawlerSeatPolicy& BrawlerStdGame<EngineTraitsT>::seatPolicy() const
+{
+	return m_seatPolicy;
 }
 
 OGSIM_OPTIMIZE_ON

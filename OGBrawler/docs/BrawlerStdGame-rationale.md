@@ -34,9 +34,11 @@ inside the session's start (og-sim-host's `StdSessionHost-rationale.md` §12). T
 has no lock either: it is called on the game thread, and its authority's `afterSessionConfigured` on the runner in the same
 way. The class has none.
 
-**Config.** `BrawlerStdGameConfig` is the host's spawn placements (`brawlerRingout::LevelSpawnPoint`: a name and a position) and an
-optional kill-plane height. The defaults, no placements and no kill plane, keep the authored table and the authored kill plane.
-The game is default-constructible and constructible from a `Config`.
+**Config.** `BrawlerStdGameConfig` is the host's spawn placements (`brawlerRingout::LevelSpawnPoint`: a name and a position), an
+optional kill-plane height, and (task 51b) the seat policy's `maxPlayers` and `maxLocalPerConnection`, defaulted to og-brawler's
+`hardPlayerCeiling` (8) and `maxLocalPlayersPerClient` (4). The defaults keep the authored table, the authored kill plane and the
+session constants. The game is default-constructible and constructible from a `Config`; it owns a `BrawlerSeatPolicy` built from
+the two numbers, so it is neither copyable nor movable (the port constructs it in place).
 
 The header includes std, glm, og-simulation and og-brawler only (the tier table's `OGBrawler` row).
 
@@ -52,10 +54,12 @@ E1–E19 are the std-game design's table of Unreal's effects.
 | `afterSessionConfigured(isAuthority)` | `OG_CHECK` that the table was seeded, then the seed's log lines (§4) | `BrawlerSessionGameUImpl::afterSessionConfigured` → `BrawlerRosterUImpl::checkSeeded` (E12) |
 | `afterBodiesCreated(simulatable, simId, isAuthority)` | on every role, `BrawlerRoster::stampCharacterBindings` (E1, E2). On the authority: `acquireSpawnSlot` (E5), the slot line (E6), the no-slot warning, and the teleport (§3) | `BrawlerSessionGameUImpl::afterBodiesCreated` → `BrawlerRosterUImpl::onBodiesCreated` |
 | `afterRegistered(simId, isAuthority)` | `BrawlerRoster::onRegistered`, and above `kPreDietCharacterCap` the `[PreDietCap]` warning (E7) | `BrawlerSessionGameUImpl::afterRegistered` → `BrawlerRosterUImpl::onRegistered` |
-| `onUnregistered(simId)` | `BrawlerRoster::forgetCharacter` (E8), then erases the id's placement and spawn position | `BrawlerSessionGameUImpl::onUnregistered` → `BrawlerRosterUImpl::forgetCharacter`; Unreal then forgets the input-history feed (E9, an Unreal visualization) |
+| `onUnregistered(simId)` | `BrawlerRoster::forgetCharacter` (E8), then erases the id's placement and spawn position, and vacates its seat in the policy (task 51b) | `BrawlerSessionGameUImpl::onUnregistered` → `BrawlerRosterUImpl::forgetCharacter`; Unreal then forgets the input-history feed (E9, an Unreal visualization) |
 | `presentAuthoritySlice(simId, slice)` | empty | `BrawlerSessionGameUImpl::presentAuthoritySlice`, which writes the score to the character actor (E14) |
 | `placeAt(simId, position)` | `OG_CHECK` that the table is seeded and the role is the authority, then records the position for that id; a later call for the id replaces it | none: Unreal's game mode places the pawn before the roster sees it |
 | `spawnPositionOf(simId)` | the teleport target written at that id's bodies-created, or `nullopt` | none |
+| `seatEntity(connection, localIndex, poseOf)` | the authority's seat hook (task 51b, §7): a sim id from the policy, the seat recorded, a joiner placed beside its primary, and the prototype | none: Unreal's game mode spawns the pawn and its roster takes the id |
+| `seatPolicy()` | the `BrawlerSeatPolicy`, read-only | none |
 | `roster()` | the `BrawlerRoster`, read-only | none |
 
 **Why the seed logs at `afterSessionConfigured`.** `beforeWorldBuild` runs before the session starts, and og-sim-session's runtime
@@ -95,6 +99,9 @@ All go through `OGBLOG_G`, ASCII only.
 | `[Warning][Ringout.spawnPoints] REJECTED %s at (...)` | `afterSessionConfigured`, each rejected placement | identical (`BrawlerRosterUImpl.cpp:85-91`) |
 | `[Warning][Ringout.spawnPoints] seeded from the host: %d placement(s) given, %d rejected, %d slot(s) filled, %d left authored (isAuthority=%d)` | `afterSessionConfigured` | `BrawlerRosterUImpl.cpp:95-100`, with "the host" and "placement(s) given" for "the level" and "APlayerStart actor(s) found", and the role for the net mode |
 | `[Warning][Ringout.spawnPoints]   slot %u -> (%.4f, %.4f, %.4f) [level\|authored]` | `afterSessionConfigured`, each slot | identical (`BrawlerRosterUImpl.cpp:104-109`) |
+| `[Admission] maxPlayers=%d maxLocalPerConnection=%d (%s)` | authority, `afterSessionConfigured`, after the seed lines (task 51b) | `OGBrawlerUEGameMode.cpp:55`, the policy's `admissionLine()` |
+| `[Error][Admission] conn=%u index=%u is not below maxLocalPerConnection=%d: …` | authority, `seatEntity`, an index the policy does not allow | none |
+| `[Warning][Admission] simIdsLeft=%u`, `[Error][Admission] simIdsExhausted` | authority, `seatEntity`, from the policy's `allocateSimId` | none (Unreal aborts on exhaustion) |
 
 On Unreal the seed lines and the slot line go to `LogOGMgmt` and the cap line to `LogOGNet`; here they go to og-brawler's sink,
 which `BrawlerStdTraits::installGameLoggers` routes to the host's log function. The slot line's text is kept for the harnesses that
@@ -123,7 +130,7 @@ pins them (the fifth and the sixth each log one line, text exact; the fourth log
 
 ## §6 The tests
 
-og-brawler-tests' `Source/OGBrawlerStdTests/Std/BrawlerStdTraitsTest.cpp`, ten cases under `[BrawlerStdGame]`, all also tagged
+og-brawler-tests' `Source/OGBrawlerStdTests/Std/BrawlerStdTraitsTest.cpp`, thirteen cases under `[BrawlerStdGame]`, all also tagged
 `[BrawlerStdTraits]`, which is that binary's `[@og]`. They call the hooks directly, with no session; a `LogCapture` installs a sink
 for the `OGBLOG_G` lines and restores the previous one.
 
@@ -141,3 +148,33 @@ for the `OGBLOG_G` lines and restores the previous one.
 * `BrawlerStdGame.SpawnPositionOfIsTheTeleportWrittenUntilUnregistered`.
 * `BrawlerStdGame.AfterSessionConfiguredLogsTheSeed`: the seed line, the rejected line and the eight slot lines, text exact.
 * `BrawlerStdGame.TheGameIsConstructibleBothWaysAndCarriesTheParkSnap`: compile-time.
+* Three more run a session through og-sim-host's Std host over og-net's test network:
+  `BrawlerStdGame.TheStdPortsPresentControlsAreTheDefaultsWithTheBrawlersParkSnap`,
+  `BrawlerStdGame.ClientsJoinAtTheirSpawnSlotsAndALeaversSlotGoesToTheNextJoiner` (og-sim-host's `StdSessionHost-rationale.md`
+  §12) and `BrawlerStdGame.AJoinerOfIndexOneStandsBesideItsPrimaryAtItsFirstAuthorityPose` (§7).
+
+## §7 The seat hook (og-brawler-bevy task 51b)
+
+og-sim-host's Std host asks the game for each seat og-sim-session's desk grants (`StdSessionHost-rationale.md` §13):
+`seatEntity(connection, localIndex, poseOf)`. On the authority, after `beforeWorldBuild` (an `OG_CHECK`):
+
+1. an index at or above the policy's `maxLocalPerConnection` logs `[Error][Admission] …` and returns nothing. The desk normally
+   refuses it first (`IndexOutOfRange`); this catches a desk configured wider than the game, where the policy's `recordSeat` would
+   abort;
+2. `allocateSimId()`: nothing (the ids are exhausted; the policy logs it) returns nothing, which the desk answers `SpawnFailed`;
+3. the seat is recorded in the policy (`recordSeat`) and in the game's own id-to-seat map;
+4. for index 1 and up: the primary's pose is `poseOf(simIdOf(connection, 0))`, the host's latest authority pose of the primary;
+   `joinerPosition(localIndex, primaryPose, {})` places the joiner on a 1.5 m ring around it (no height probe yet: the stand-in's
+   floor is flat), and `placeAt` records it before the bodies exist, in the same frame-thread call that queues the entity (§3);
+   no primary pose, or no candidate, leaves the slot's point (D-1);
+5. the prototype is `makeSimulatable` over the static data the session was built with (`beforeWorldBuild`'s).
+
+`onUnregistered(simId)` vacates the id's seat in the policy, so the same index can be granted again; ids are never reused. The
+spawn slot stays the roster's (`acquireSpawnSlot` at bodies-created, released at `onUnregistered`), so a joiner takes the next
+free slot as any character does, and only its first position is the placement.
+
+**Test.** `BrawlerStdGame.AJoinerOfIndexOneStandsBesideItsPrimaryAtItsFirstAuthorityPose` (og-brawler-tests' `OGBrawlerStdTests`):
+an authority with the desk (`maxPerConnection = 4`) and the spawn config; a client stands 60 frames, then joins index 1. The
+joiner's first applied authority pose, and its seed, are within 2 m of the primary's pose at that frame (measured 1.5 m), and more
+than 2 m from its slot's point (`kSpawn01`, slot 1). Seen failing: without the `placeAt` call the joiner stands at its slot's
+point, 8.54 m away.

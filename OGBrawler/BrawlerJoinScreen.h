@@ -743,6 +743,12 @@ inline std::string localPlayerLimitNoticeText(int maxLocalPlayersPerClient)
          + ", the most one PC can have.";
 }
 
+inline std::string localPlayerSessionFullNoticeText(int maxPlayers)
+{
+    return "No local player added: the session already has " + std::to_string(maxPlayers)
+         + " players, the most it can have.";
+}
+
 inline constexpr float kLocalPlayerLimitNoticeSeconds = 4.f;
 
 constexpr bool localPlayerLimitNoticeVisible(float secondsSinceRefused)
