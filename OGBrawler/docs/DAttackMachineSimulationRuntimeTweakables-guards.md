@@ -103,21 +103,22 @@ moved text; this list is the maintained one, and a new reader is added **here**.
 `grep -rn "g_moveStickDeadzone\|g_aimStickDeadzone"` over `Source/` and `Plugins/OGBrawler/Source/`,
 tests and writers excluded:
 
-* `g_moveStickDeadzone` — `UOGBrawlerInputCollectionComponent`: the file-local `loadRoutingSettings`
-  behind `buildAimDirection` and `buildMoveDirectionWorld`, which passes it to
-  `dInput::stickRouting::aimDirection` and `dInput::stickRouting::moveDirectionWorld` (since
-  og-brawler-swapped-aim-hold task 1; `updateGameThreadCache` calls `buildAimDirection` once per frame for
-  the held aim), the file-local `routeRawSticks` behind `getMoveStick` /
-  `getAimStick` (it passes the value to `dInput::stickRouting::routeSticks` as the
-  right-stick-neutral threshold of `AimRelativeSwapped` and the lower bound of its back-stick stop zone), and `buildPlayerInput`, which loads it once and passes
-  that one value to both the `resolveTriggeredActionId` call and
-  `dInput::stickRouting::guardFreezeRequested` (the hold-guard freeze request;
-  og-brawler-3rdControllerMode task 5), and `onMoveStick`, which passes it to
+* `g_moveStickDeadzone` — og-brawler's `brawlerInputCollection::loadRoutingSettings`
+  (`InputMapping/BrawlerInputCollection.h`; until og-brawler-bevy task 17a a file-local function of
+  `UOGBrawlerInputCollectionComponent`, which now calls it at each read). It loads the value into
+  `RoutingSettings::moveDeadzone`, which the same header hands on: `SampleReads::buildAimDirection` and
+  `::buildMoveDirectionWorld` pass it to `dInput::stickRouting::aimDirection` and
+  `dInput::stickRouting::moveDirectionWorld` (since og-brawler-swapped-aim-hold task 1; `stageSample` calls
+  `buildAimDirection` once per frame for the held aim); `routeRawSticks`, behind `getMoveStick` / `getAimStick`,
+  passes it to `dInput::stickRouting::routeSticks` as the right-stick-neutral threshold of `AimRelativeSwapped` and
+  the lower bound of its back-stick stop zone; `buildPlayerInput` passes its one settings value to both the
+  `resolveTriggeredActionId` call and `dInput::stickRouting::guardFreezeRequested` (the hold-guard freeze request;
+  og-brawler-3rdControllerMode task 5); and `noteLeftStick` passes it to
   `dInput::stickRouting::lastInputWasGamepadAfterStick` as the left stick's latch threshold
   (og-attackstatetransition-cleanup task 13). `OGBrawlerSimulatableComponent`: the `pollInputHistory` and
   `captureRowFieldsOf` calls.
-* `g_aimStickDeadzone` — `UOGBrawlerInputCollectionComponent`: the same `loadRoutingSettings` behind
-  `buildAimDirection` and `buildMoveDirectionWorld`, and `onAim`, which passes it to the same latch
+* `g_aimStickDeadzone` — the same `loadRoutingSettings`, into `RoutingSettings::aimDeadzone`: read by
+  `buildAimDirection` and `buildMoveDirectionWorld`, and by `noteRightStick`, which passes it to the same latch
   function as the right stick's threshold (og-attackstatetransition-cleanup task 13).
 
 `routeSticks`, `guardFreezeRequested`, `lastInputWasGamepadAfterStick`, `aimDirection`, `moveDirectionWorld`,

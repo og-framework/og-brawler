@@ -79,7 +79,7 @@ leaves the file, so all five go to `hits 0`. Their successors:
 // so the two paths cannot drift (why a template and not an interface: §1; §3).
 ```
 
-**What breaks if it moves.** **Written for this entry (task 66 guard, not on the must-never-move list).** Both UE builders route through this one function — `buildPlayerInput` and `buildLatestVisualizationInput`, `OGBrawlerInputCollectionComponent.cpp:362` and `:439`. The alternative is each caller reading the three accessors itself: two copies that agree today and diverge the first time one of them gains a field. The function is three assignments, so "just inline it here" is a cheap-looking edit at the call site.
+**What breaks if it moves.** **Written for this entry (task 66 guard, not on the must-never-move list).** Both builders route through this one function — `buildPlayerInput` and `buildLatestVisualizationInput`, in `BrawlerInputCollection.h` since og-brawler-bevy task 17a moved them down from Unreal's `OGBrawlerInputCollectionComponent.cpp` (its guard G-01 holds the sim path's call). The alternative is each caller reading the three accessors itself: two copies that agree today and diverge the first time one of them gains a field. The function is three assignments, so "just inline it here" is a cheap-looking edit at the call site.
 
 ---
 
@@ -184,7 +184,7 @@ leaves the file, so all five go to `hits 0`. Their successors:
 
 **What breaks if it moves.** The render-rate packer returns the **same type** as the sim packer. Nothing in the signature stops a caller feeding a cosmetic `PlayerInput` to the wire; this sentence is the only thing that does, and it must sit on the function that produces it.
 
-⚠ **The caller carries the same fence.** `OGBrawlerInputCollectionComponent.h` (its render-rate input block) reads *"Cosmetic only: never feed this to the simulation or to the input bundle."* (*"to the input RPC"* until og-input-latency task P5-33 named og-sim-net's bundle) — and that is the file where the forbidden edit is actually typed.
+⚠ **The caller carries the same fence.** Until og-brawler-bevy task 17a, `OGBrawlerInputCollectionComponent.h` (its render-rate input block) read *"Cosmetic only: never feed this to the simulation or to the input bundle."* (*"to the input RPC"* until og-input-latency task P5-33 named og-sim-net's bundle). The rule is now in the component's `OGBrawlerInputCollectionComponent-rationale.md` §4, and the render-rate builder, where the forbidden edit is typed, is og-brawler's `buildLatestVisualizationInput` in `BrawlerInputCollection.h`, under `BrawlerInputCollection-guards.md` G-02.
 
 ---
 

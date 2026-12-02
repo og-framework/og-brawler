@@ -129,7 +129,9 @@ moves the keys onto aim too. `AimRelativeSwapped` ignores this flag.
 > to mouse aim / camera forward like any other input source. Keyboard+mouse play is
 > unaffected either way (the latch m_lastMoveInputWasGamepad gates this).
 
-The latch is a member of `UOGBrawlerInputCollectionComponent`. It starts false. A gamepad stick past its
+The quote's member is now the live input's `lastMoveInputWasGamepad` in og-brawler's
+`brawlerInputCollection::BrawlerInputCollection` (one per local player; og-brawler-bevy task 17a moved it down from
+`UOGBrawlerInputCollectionComponent`). It starts false. A gamepad stick past its
 deadzone or a D-pad move sets it; a WASD move with no D-pad direction held, or the primary player's
 mouse cursor travelling a few pixels, clears it. That is what makes the "keyboard+mouse is unaffected"
 half true rather than merely intended. Until og-attackstatetransition-cleanup task 13 any non-zero
@@ -233,10 +235,12 @@ right stick is in use. With both sticks in use, the left stick turns the camera 
 camera forward, so the aim turns with the camera. With the left stick alone (the single-stick fallback)
 the left stick is routed to move and to aim, and the camera does not turn.
 
-**Which camera forward.** The caller passes `m_camForwardCache`, the camera manager's rotation that
-`updateGameThreadCache` reads at the start of the character's `Tick`; on the sim path it passes the input sample's copy of
-it, staged at the end of the same `updateGameThreadCache` (og-input-latency task P5-15). That is the view on screen, one
-frame old, not the boom this `Tick` is about to write. The reasons:
+**Which camera forward.** The caller, `brawlerInputCollection::SampleReads::buildAimDirection`, passes its sample's
+`camForward`: on the game thread the live input's, which Unreal's `updateGameThreadCache` writes from the camera
+manager's rotation at the start of the character's `Tick`; on the sim path the published sample's copy of it, staged at
+the end of the same `updateGameThreadCache` (og-input-latency task P5-15; og-brawler-bevy task 17a moved the live value
+and the staging into og-brawler's `BrawlerInputCollection.h`). That is the view on screen, one frame old, not the boom
+this `Tick` is about to write. The reasons:
 
 * It is "where the camera looks" as the player sees it, also during a view-target blend and under the
   shared iso camera, where the boom is not the view.
@@ -269,10 +273,11 @@ straight down has none.
 * **After look mode ends** with both sticks released, on the gamepad, the aim keeps the camera-look aim it had
   (the idle hold, §13) instead of falling back to the mouse aim or the camera forward.
 * **Threads.** `buildAimDirection` also runs for the sim input, on the physics thread. Since og-input-latency
-  task P5-15 it runs there on the input sample, so it reads the sample's copies of `m_blockLook` and the
-  camera forward, published once per frame, and not the members the input handler writes on the game
-  thread. Until then it read `m_blockLook` directly: the same unsynchronized member read the sticks and
-  the attack buttons had.
+  task P5-15 it runs there on the input sample, so it reads the sample's copies of the block-look toggle
+  (`blockLook`) and the camera forward, published once per frame, and not the live values the input handler
+  writes on the game thread (since og-brawler-bevy task 17a, og-brawler's `BrawlerInputCollection` holds
+  them). Until P5-15 it read the component's block-look member directly: the same unsynchronized member read
+  the sticks and the attack buttons had.
 
 `StickRoutingTest.cpp` in og-brawler-tests pins the function: the four cases tagged [CameraLookAim].
 
@@ -366,10 +371,11 @@ initialiser, the console variable's initialiser and the tests reference it, and 
 **The rule.** `g_backStopMaxMagnitude` is set from the console variable
 `OGBrawler.BackStopMaxMagnitude` (in `MovementSchemeCVar.cpp`, clamped to `[0, 1]` like the
 deadzones) and from the named-pipe name `BackStopMaxMagnitude` (`SetVariable`, `parseClampedFloat`).
-`UOGBrawlerInputCollectionComponent` loads it, with the other routing globals, in `routeRawSticks`
-and in `buildPlayerInput`, and passes it to `dInput::stickRouting::routeSticks` and
-`guardFreezeRequested` as `backStopMaxMagnitude`. Like the deadzones, neither function reads the
-global.
+og-brawler's `brawlerInputCollection::loadRoutingSettings` loads it, with the other routing globals, into a
+`RoutingSettings` (Unreal's `UOGBrawlerInputCollectionComponent` calls it at each read; og-brawler-bevy task 17a);
+`routeRawSticks` and `buildPlayerInput` in `BrawlerInputCollection.h` pass that value to
+`dInput::stickRouting::routeSticks` and `guardFreezeRequested` as `backStopMaxMagnitude`. Like the deadzones, neither
+function reads the global.
 
 In `routeSticks`, `AimRelativeSwapped`'s main branch (the right stick moves: `rightStickNeutral &&
 feedsAim` is false) computes `m = clampUnit(moveKeys + rightStick)` as before, and
@@ -477,12 +483,13 @@ untouched mouse override the hold forever. The cursor latch samples only the pri
 look mode is off (§10). The next stick push past its deadzone sets the latch again, and the hold then keeps the
 mouse's last aim.
 
-**The last aim.** It is the aim the previous sample built. `UOGBrawlerInputCollectionComponent` keeps it in
-`m_lastAim`, one per component and so one per local player, on the game thread only. `updateGameThreadCache` stages
-the frame's sample, whose `lastAim` is copied from the member, and then sets the member to that sample's
-`buildAimDirection()`, when the sample has an input component. The step reads the published copy of the sample, and
-the game-thread accessors read a live sample made from the same member, so the sim input and the render echo build
-the same aim from the same inputs.
+**The last aim.** It is the aim the previous sample built. og-brawler's `brawlerInputCollection::BrawlerInputCollection`
+keeps it in its live input's `lastAim`, one per collection and so one per local player, on the frame thread only (until
+og-brawler-bevy task 17a, Unreal's `UOGBrawlerInputCollectionComponent` kept it as a member). `stageSample`, which
+Unreal's `updateGameThreadCache` calls once per frame, stages the frame's sample, whose `lastAim` is copied from the live
+one, and then sets the live one to that sample's `buildAimDirection()`, when the sample has an input component. The step
+reads the published copy of the sample, and the game-thread accessors read the live input, so the sim input and the
+render echo build the same aim from the same inputs.
 
 Because the idle frames hold too, the aim survives any number of frames with both sticks released. The first version
 of this task held only while the right stick moved, so an idle frame handed the hold the mouse aim or the camera
@@ -501,10 +508,11 @@ the move follow an aim the right stick no longer changes; the movement test belo
 buildMoveDirectionWorldFor) in the Unreal module, which og-brawler-tests cannot link. The task's movement criterion
 needed the real move direction under test, so the bodies moved into `aimDirection` and `moveDirectionWorld`, over two
 plain structs: `DirectionSources` (the sample's copies and the last aim) and `RoutingSettings` (the routing globals,
-loaded by the caller). The Unreal methods are one-line wrappers. They load the globals in the file-local
-`loadRoutingSettings`, and `buildAimDirection` keeps its development-only unit-length `ensure`. Elsewhere in this
-file, `buildAimDirection` and `buildMoveDirectionWorld` name those wrappers; the branches they describe are now in
-`aimDirection` and `moveDirectionWorld`.
+loaded by the caller). The callers are now og-brawler's `brawlerInputCollection::SampleReads::buildAimDirection` and
+`::buildMoveDirectionWorld` (`InputMapping/BrawlerInputCollection.h`; og-brawler-bevy task 17a moved the wrappers, the
+sample and `loadRoutingSettings` down from the Unreal module), and Unreal's component keeps its development-only
+unit-length `ensure` on the aims it hands out. Elsewhere in this file, `buildAimDirection` and `buildMoveDirectionWorld`
+name those reads; the branches they describe are in `aimDirection` and `moveDirectionWorld`.
 
 Two literals moved with the code. `kMinMoveReferenceLength` (1e-4) is the `KINDA_SMALL_NUMBER` of the MoveRelativeAim
 reference test; a `static_assert` in `OGBrawlerInputCollectionComponent.cpp` keeps the two equal.
@@ -631,10 +639,11 @@ camera forward.
 * **Schemes 0, 2 and 3.** The decision is false outside AimRelative; scheme 3 still decides through `holdsLastAim`
   alone.
 
-**The last aim** is the same member as §12's: `UOGBrawlerInputCollectionComponent::m_lastAim`, set from every staged
-sample with an input component, whatever the scheme. The component needed no change. One consequence: switching
-into AimRelative with both sticks released keeps the previous scheme's last aim. As in §12, the component survives
-a ring-out respawn, so the brawler respawns facing the aim it had before.
+**The last aim** is the same one as §12's: the live `lastAim` of og-brawler's `BrawlerInputCollection` (Unreal's
+component member until og-brawler-bevy task 17a), set from every staged sample with an input component, whatever the
+scheme. This task needed no change to it. One consequence: switching into AimRelative with both sticks released keeps the
+previous scheme's last aim. As in §12, Unreal's input component, and the collection it holds, survives a ring-out
+respawn, so the brawler respawns facing the aim it had before.
 
 **The tests.** `StickRoutingTest.cpp` in og-brawler-tests, six cases tagged [AimHold] and named "scheme 1":
 

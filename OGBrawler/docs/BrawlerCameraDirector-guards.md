@@ -30,14 +30,17 @@ WITHOUT NEGATING ITS Y.**
   degrees with no time step (`DAttackCamera-guards.md` G-01). A frame time here makes mouse look depend on the frame
   rate again, and a normalize or a threshold brings back the dead zone that made slow mouse movement do nothing. The
   only change allowed here is the sign of x (`invertMouseX`, Unreal's og.cam.invertMouseX).
-* **The stick.** Unreal's input component stores every stick with up as −Y (`onMoveStick`, `onAim`, and the comment
-  above the raw members in `OGBrawlerInputCollectionComponent.h`). The orbit camera takes y up. Without the minus, stick
+* **The stick.** Unreal's input component stores every stick with up as −Y (`onMoveStick`, `onAim`, and §3 of
+  `OGBrawlerInputCollectionComponent-rationale.md`, which holds that statement since og-brawler-bevy task 17a). The orbit
+  camera takes y up. Without the minus, stick
   up looks DOWN with the default settings, and og.cam.invertStickY does the opposite of its name.
 
 **Consequence.** No error and no log: the camera turns the wrong way, or at a frame-rate-dependent speed.
 
 **Checked (2026-12-02).** `consumeLookStick` returns and clears `m_lookStick`, the sum (`OGBrawlerInputCollectionComponent.h`);
-`onAim` and `onMoveStick` store (X, −Y) (`OGBrawlerInputCollectionComponent.cpp`); `DAttackCamera-guards.md` G-01 is the
+`onAim` stores (X, Y) as it arrives and `onMoveStick` stores (X, −Y), so both yield stick-up = −Y in storage
+(`OGBrawlerInputCollectionComponent.cpp`; corrected 2026-12-02 by og-brawler-bevy task 17a, which read "both store
+(X, −Y)"); `DAttackCamera-guards.md` G-01 is the
 mouse term's guard. A caller passes the raw values: Unreal's `AOGBrawlerUECharacter::Tick` does, under its own guard
 (`OGBrawlerUECharacter-guards.md` G-23). A Bevy caller passes its aim stick with up as −Y, as Unreal stores it, and the
 mouse as a displacement; a caller that negates the stick itself turns the camera the wrong way.

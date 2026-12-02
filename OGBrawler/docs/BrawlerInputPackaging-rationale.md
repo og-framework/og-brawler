@@ -52,13 +52,15 @@ task 74 removed it — was settled as **T12 of
 `og-netcode-v2-arch-latency`, the packaging half of D5.4** — *"render-side input echo:
 `buildLatestVisualizationInput()` render-safe live sampler"*. Its caller half is T13.
 
-**UE side.** `UOGBrawlerInputCollectionComponent` owns everything that has to touch the engine or
-the frame: the Enhanced Input subsystem read, the camera-forward and mouse-aim caches
-(`m_camForwardCache`, `m_mouseAimCache`) and the mouse-aim line-plane intersection (the deprojection
-and the plane; the intersection arithmetic itself is the engine-free `AimPlane.h` since
-og-ground-aligned-attacks task 12, `AimPlane-rationale.md`). It exposes
-three accessors — `buildAimDirection`, `getMoveStick` and `buildMoveDirectionWorld` — and nothing
-else of that machinery escapes into this header.
+**The input source.** Since og-brawler-bevy task 17a the source is og-brawler's own
+`brawlerInputCollection::SampleReads` (`InputMapping/BrawlerInputCollection.h`), one sample and one set
+of routing settings, which both of that header's builds hand to `readContinuousInputFields`. A host owns
+what has to touch the engine or the frame: on Unreal, `UOGBrawlerInputCollectionComponent` reads Enhanced
+Input, the camera forward and the cursor ray, and writes them into the collection's live input
+(`BrawlerInputCollection-rationale.md` §1). The mouse-aim line-plane intersection is og-brawler's
+`mouseAimOnGround`, over the engine-free `AimPlane.h` (og-ground-aligned-attacks task 12,
+`AimPlane-rationale.md`). The source exposes three reads — `buildAimDirection`, `getMoveStick` and
+`buildMoveDirectionWorld` — and nothing else of that machinery escapes into this header.
 
 **Two packers, one continuous read.** `makeSimPlayerInput` is the per-tick path; its
 discrete and edge-derived fields — the attack buttons, the holdGuard freeze request, and
