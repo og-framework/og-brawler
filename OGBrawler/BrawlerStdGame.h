@@ -14,6 +14,7 @@
 #include "OGSimulation/CompilerControl.h"
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "OGBrawler/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/BrawlerRoster.h"
 #include "OGBrawler/BrawlerStdTraits.h"
@@ -38,6 +39,7 @@ public:
 	using Config                     = BrawlerStdGameConfig;
 	using StaticData                 = typename Base::StaticData;
 	using Simulatable                = typename Base::Simulatable;
+	using StateType                  = typename Simulatable::StateType;
 	using AuthorityPresentationSlice = typename Base::AuthorityPresentationSlice;
 
 	using PoseLookup = std::function<std::optional<glm::vec3>(uint32_t simId)>;
@@ -51,6 +53,9 @@ public:
 	void afterRegistered(uint32_t simId, bool isAuthority);
 	void onUnregistered(uint32_t simId);
 	void presentAuthoritySlice(uint32_t simId, const AuthorityPresentationSlice& slice);
+	void startFromAuthority(Simulatable& simulatable, uint32_t simId, const StateType& state, uint32_t authorityTick);
+
+	static glm::vec3 authorityStartOf(const StateType& authority);
 
 	std::optional<std::pair<uint32_t, Simulatable>> seatEntity(uint32_t connection, uint8_t localIndex, const PoseLookup& poseOf);
 
@@ -187,6 +192,29 @@ inline void BrawlerStdGame<EngineTraitsT>::onUnregistered(uint32_t simId)
 template <typename EngineTraitsT>
 inline void BrawlerStdGame<EngineTraitsT>::presentAuthoritySlice(uint32_t, const AuthorityPresentationSlice&)
 {
+}
+
+template <typename EngineTraitsT>
+inline void BrawlerStdGame<EngineTraitsT>::startFromAuthority(Simulatable& simulatable, uint32_t simId, const StateType& state,
+	uint32_t authorityTick)
+{
+	OG_CHECK(!m_isAuthority,
+		"BrawlerStdGame::startFromAuthority: a client's start, called by og-sim-host's Std port at a client's bodies-created with "
+		"the authority state its host approved. The authority's first position is its own teleport target (afterBodiesCreated)");
+	const glm::vec3 target = authorityStartOf(state);
+	BrawlerRoster::writeSpawnTeleport(simulatable, target);
+	m_spawnPositions[simId] = target;
+	OGBLOG_G("[Brawler.ClientStart] id=%u authorityTick=%u to=(%.4f, %.4f, %.4f)", simId, authorityTick, target.x, target.y,
+		target.z);
+}
+
+template <typename EngineTraitsT>
+inline glm::vec3 BrawlerStdGame<EngineTraitsT>::authorityStartOf(const StateType& authority)
+{
+	const brawlerMovementSimulation::InitialConditions& ic = authority.template get<brawlerMovementSimulation::InitialConditions>();
+	if (ic.teleportPending != 0u)
+		return ic.teleportPos;
+	return authority.template get<brawlerMovementSimulation::State>().bodyState.position;
 }
 
 template <typename EngineTraitsT>
