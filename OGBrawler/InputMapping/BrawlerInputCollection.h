@@ -155,6 +155,15 @@ glm::vec3 mouseAimOnGround(const glm::dvec3& rayOrigin, const glm::dvec3& rayDir
 	return aim.value_or(glm::vec3(0.f, 0.f, 0.f));
 }
 
+template <class AimFrame>
+glm::vec3 mouseAimFromCursorRay(const bool cursorRayFound, const glm::dvec3& rayOrigin, const glm::dvec3& rayDirection,
+	const glm::dvec3& planePoint, const std::optional<glm::vec3>& groundUp)
+{
+	if (!cursorRayFound)
+		return glm::vec3(0.f, 0.f, 0.f);
+	return mouseAimOnGround<AimFrame>(rayOrigin, rayDirection, planePoint, groundUp);
+}
+
 struct SimAimFrame
 {
 	static glm::dvec3 planeNormalOf(const glm::vec3& up) { return glm::dvec3(up); }

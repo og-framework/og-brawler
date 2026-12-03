@@ -62,7 +62,7 @@ and `sampledSeconds`.
 * **`toggleBlockLook`, `setHoldGuard`, `setLeftAttack`, `setRightAttack`** — the buttons. Block-look is a toggle, one
   flip per press (og-attackstatetransition-cleanup task 12).
 * **`setCamForward`, `setMouseAim`** — the frame's camera forward and mouse aim, both in og-simulation axes. A mouse aim
-  of zero means none (no controller, look mode, or a rejected projection).
+  of zero means none (no controller, look mode, no cursor ray, or a rejected projection).
 * **`stageSample(sampledSeconds, settings)`** — once per frame, after the frame's writes: copies the live input into the
   staged sample with the stamp, then, if bound, sets the live last aim to the staged sample's `buildAimDirection`.
 
@@ -125,6 +125,14 @@ the ground's up when `dInput::aimPlane::tiltedPlaneUp` accepts it (not flat, and
 the slope plane and the swing passes under the cursor (og-ground-aligned-attacks task 12); otherwise world up. The
 arithmetic and its two rejects, a near-parallel ray and a zero aim, are `AimPlane.h`'s `unitAim` (`AimPlane-rationale.md`).
 
+**A host calls `mouseAimFromCursorRay<AimFrame>(cursorRayFound, rayOrigin, rayDirection, planePoint, groundUp)`**, which
+takes whether the host found a cursor ray at all (Unreal: the result of `DeprojectMousePositionToWorld`). Without one the
+aim is zero, so `stickRouting::aimDirection` falls back to the camera's flat forward unless a stick or a held aim decides
+it; with one it is `mouseAimOnGround` of the ray. The check is here so that a host cannot project a ray it does not have:
+gate 18 (UE-EQ2) found Unreal ignoring the result and projecting two uninitialized locals, and an idle second local
+player's aim then came from stack garbage, on the wire (og-brawler-bevy task 79, 2026-12-03). Zero is what Unreal's
+reference build happened to give in that gate's runs; the task made it the defined behaviour, with no switch.
+
 The frame policy keeps each host's arithmetic exact: `AimFrame::planeNormalOf(up)`, `AimFrame::worldUpPlaneNormal()`
 and `AimFrame::aimOffsetToSim(offset)` give the plane normal and the offset's conversion in the host's axes. Unreal's
 policy (in its component) works in Unreal axes and centimetres, converting through `ueFrame`, so its doubles are the
@@ -134,5 +142,5 @@ ones it always computed. `SimAimFrame` is the engine-free policy, in og-simulati
 ## 9. Tests
 
 `BrawlerInputCollectionTest.cpp` in og-brawler-tests: the table of 84 frames, 168 `PlayerInput` rows recorded from the
-pre-move Unreal component (`BrawlerInputCollectionTest-rationale.md`), and the projection on flat ground, on a 20° slope
-and for a near-parallel ray.
+pre-move Unreal component (`BrawlerInputCollectionTest-rationale.md`), the projection on flat ground, on a 20° slope
+and for a near-parallel ray, and `mouseAimFromCursorRay` with and without a cursor ray (task 79).
