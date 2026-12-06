@@ -19,8 +19,8 @@
 
 Companion to `OGBrawler/BrawlerJoinScreen.h`, which holds everything the join screen decides:
 the address field, the address parser, the recent-address list and its one-line storage form,
-the "This PC" entry, the screen's phases, the failure texts, the local co-op hint, the notice for
-a refused extra local player, the gamepad focus model and the layout.
+the "This PC" entry, the screen's phases, the failure texts, the local co-op hint, the notices for
+a refused extra local player and for a full session, the gamepad focus model and the layout.
 **The header carries the code; this file carries the reasoning.** Its prohibitions are in
 `BrawlerJoinScreen-guards.md`.
 
@@ -47,6 +47,7 @@ left with the calls only the engine can make.
 | the address the command line carries | `commandLineMapOverrideToken` | yes |
 | the phase, and which failure is shown | `JoinScreenModel` | yes |
 | every text the screen or the HUD notice shows | `joinFailureText`, `localCoopHintText`, `localPlayerLimitNoticeText`, `JoinScreenModel::statusLine` | yes |
+| the session-full text a non-Unreal host shows | `localPlayerSessionFullNoticeText` | yes |
 | gamepad focus | `navigatedFocus`, `JoinScreenModel::navigate` | yes |
 | every rectangle, and the scale clamp | `placedJoinScreenLayout`, `clampJoinScreenScale` | yes |
 | turning an engine failure into a `JoinFailureReason` | UE (task 13) | no |
@@ -376,6 +377,16 @@ deciding the window. The limit is a **parameter**, not a constant here: the UE l
 viewport's live value, so the text stays right if the constant is ever changed. This is not a
 player cap in the sense of the initiative's NO HARD PLAYER CAP ruling — the engine refuses the
 player; the notice only says so.
+
+**The session-full notice:** `localPlayerSessionFullNoticeText(maxPlayers)` says that no local
+player was added because the session already has `maxPlayers` players. Unreal does not call it:
+there a split join into a full session is refused at login and closes the whole client
+(read from the engine source, not measured: the UE-tier `JoinScreen-rationale.md`). An engine-less server answers the join with the refusal
+`SessionFull` instead and the client stays connected; og-brawler's client local-player set
+(`BrawlerLocalPlayers-rationale.md`) then shows this text, in the same window as the limit
+notice (`localPlayerLimitNoticeVisible`). It mirrors the limit notice's wording, and the number is
+a parameter for the same reason: the host passes the session's maximum (og-brawler-bevy task 53,
+2026-11-30).
 
 ---
 
