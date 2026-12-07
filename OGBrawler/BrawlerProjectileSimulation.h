@@ -21,7 +21,6 @@
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulation/SurfaceFrame.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
-#include "OGBrawler/DAttackRadialSimulation.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawlerLog.h"
 

@@ -114,8 +114,9 @@ float overload, so no build or test here fails on it. That is why a person has t
 
 **R0 (verified 2026-09-23).** The guard sub-simulation's copy
 (`DAttackGuardSimulation.h`, `aimEqualsForward`) is byte-identical. The test exists:
-`DAttackAbs.MachineNearPoleAimTakesTheEpsilonBandBranch` drives the legacy `integrate`, which calls
-the same `setRadialSimulationInitialConditions`, and it expects the axis's `simFrame::turnComponent` -1 under the
+`DAttackAbs.MachineNearPoleAimTakesTheEpsilonBandBranch` drives `integrate3` (the legacy `integrate`
+until og-brawler-feature-separation task A1 deleted it; the angle and axis the rig reads are bit-identical
+across the switch), which calls the same `setRadialSimulationInitialConditions`, and it expects the axis's `simFrame::turnComponent` -1 under the
 float overload and +1 under the int one (+1 and -1 before og-sim-metres-yup task 26 negated `turnComponent`;
 the axis itself did not change, and a `static_assert` after `aimFallbackAxis` pins its bits).
 

@@ -5,6 +5,7 @@
 <!-- lint-external-ref: hasHitGuard -- RETIRED by og-netcode-v2-field-defects task 9: the radial State's wire flag, replaced by DerivedState::guardBlockedThisTick. It must NOT resolve -->
 <!-- lint-external-ref: updateLinearAttachmentToOwner -- RETIRED by NP-6: replaced by the explicit attachment block in integrate. It must NOT resolve -->
 <!-- lint-external-ref: getInitialRotation -- RETIRED by task 45: inlined at its call sites. It must NOT resolve -->
+<!-- lint-external-ref: drawTrace -- RETIRED by og-brawler-feature-separation task A1: the uncalled UE circle drawer's trace function, deleted with DAttackCircleUImplementation. It must NOT resolve -->
 <!-- lint-external-ref: attackHits -- RETIRED by og-netcode-v2-field-defects task 27: the derived per-swing ledger, replaced by the synced State::hitTargets. It must NOT resolve -->
 <!-- lint-external-ref: activeRootBodyId -- RETIRED by og-netcode-v2-field-defects task 27: the dead radial InitialConditions field (written 0, never read). It must NOT resolve -->
 <!-- lint-external-ref: editAttackHits -- RETIRED by og-netcode-v2-field-defects task 27 with attackHits. It must NOT resolve -->
@@ -343,7 +344,8 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
   then it did so on non-flat ground only, and flat ground wrote the turn itself. Every reader rebuilds the same rotation from the pair: `simTrig::rotate(angle, axis)` in this header's
   `setInitialConditions` and `applyTorque`, `getAttackSegment`, `brawlerHitDetection::System` and routing's
   `attackerAimRotation` (og-input-latency task 22; `glm::rotate` before it), `glm::rotate` in the radial
-  visualization, and `FQuat` in the UE `drawTrace`, so none needed a change. The swing plane's normal is the
+  visualization, and `FQuat` in the UE `drawTrace`, so none needed a change. (That UE drawer had no
+  caller; og-brawler-feature-separation task A1 deleted it with its file.) The swing plane's normal is the
   rotated up, `glm::mat3(simTrig::rotate(…)) * simFrame::kUp`, which
   is the ground normal: the turn keeps `kUp` and the tilt maps it to the normal. On flat ground the pair
   encodes the turn's rotation up to rounding. Since task 14b its bits are the round trip's, and on an
@@ -492,6 +494,16 @@ keeps `setInitialConditions` from indexing the table with the sentinel, now a ch
   false: the machine also fires a repeat from `Attacking`, but only while the active sequence is
   already the sentinel. The radial has then been on this branch since the previous shot, so the
   conclusion (idle pose, `currenSequenceId` already Invalid) still holds.
+
+**The idle branch** (`currenSequenceId == InvalidAttackSequenceId`) calls `setIdlePose`, which turns the
+weapon a quarter turn about `idleAxis` at its own translation; it reads no sequence. `deactivate` calls it
+too, before it resets the id, so there the id is still the swing's. Until og-brawler-feature-separation
+task A1, `setIdlePose` opened with an unused `staticData.getAttackSequences()[state.currenSequenceId]`. On
+the idle branch that indexed the table with `InvalidAttackSequenceId` (`UINT_MAX`, `DAttackSequenceId.h`):
+an out-of-range `operator[]` on every idle tick, harmless only because the reference was never read
+(og-simulationscheduler-withjolt task 77, absorbed by A1). A1 saw a temporary `OG_CHECK` on that index
+fire in `[DAttack]` while the same check at both `deactivate` call sites stayed silent, then removed the
+lookup.
 
 The `[Radial.*]` `OGBLOG_G` format strings are code, not comments. They are grep-sensitive and are
 pinned by `DAttackRadialAimLogTest.cpp`.

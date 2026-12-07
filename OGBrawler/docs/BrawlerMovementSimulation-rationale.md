@@ -614,7 +614,7 @@ They cannot disagree, because the bound is written once.
 >
 > ⛔ *"`UCharacterMovementComponent` … the component the factory adopts"* and every other
 > `ACharacter` in this file describe a type this game stopped using at task 19:
-> `AOGBrawlerUECharacter : public APawn` (`OGBrawlerUECharacter.h:49`), and the CMC was
+> `AOGBrawlerUECharacter : public APawn` (`OGBrawlerUECharacter.h:49`; `:47` since og-brawler-feature-separation task A1), and the CMC was
 > retired from the gameplay path at task 15. ⭐ **The useful framing, from task 81's audit:
 > this is not a lone stale file, it is the LAST present-tense site.** Every other place in
 > the tree already reads *pawn* or past tense — the two `OGBrawlerSimulationManager.cpp` comments that

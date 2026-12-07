@@ -9,8 +9,8 @@
 The narrative, the derivations and the provenance for the attack state machine: `DAttackState`,
 `dAttackMachineSimulation::PlayerInputView`, `wantsHeldProjectile`, `wantsProjectile`,
 `followUpSequenceFor` and its two follow-up ids, `followUpPressSequence`, `IntegrationUtils`,
-`swingTickCount`, `State`, `Dependencies`, `launchHadouken`, the three `integrate` variants and
-`dAttackStateName`. The **prohibitions** are in
+`swingTickCount`, `State`, `Dependencies`, `launchHadouken`, `integrate3` and `dAttackStateName`, and
+the history of the two legacy `integrate` variants og-brawler-feature-separation task A1 deleted (§11). The **prohibitions** are in
 `DAttackMachineSimulation-guards.md`; nothing here is a fence. Three sections carry a derivation id
 (`∴D-nn`) because a tag in the header points at them.
 
@@ -135,13 +135,13 @@ rapid-fire period.
 
 **R0.** Three corrections:
 * `integrate3` reads the real signal, as a plain by-reference `brawlerInboundHit::DerivedState`
-  parameter, not an `ExternalDeps` entry. Only the legacy `integrate`/`integrate2` still gate on a
-  compile-time `false` (§11).
+  parameter, not an `ExternalDeps` entry. Only the legacy `integrate`/`integrate2` gated on a
+  compile-time `false`, until og-brawler-feature-separation task A1 deleted them (§11).
 * The `HitFlinch` case dwells on `State::m_flinchDuration`, not on this constant. The inbound-hit veto
   copies `inboundHit.flinchDuration` (the routed reaction's dwell) into it. `kHitFlinchDuration` is
   only the default member initialiser of `m_flinchDuration`.
 * `integrate3`'s veto enters `HitFlinch` from **any** state, not from `Idle`/`Attacking` only. It has no
-  origin test. The legacy variants test `!= HitFlinch`.
+  origin test. The legacy variants tested `!= HitFlinch` (deleted by A1, §11).
 
 ---
 
@@ -625,10 +625,23 @@ name the origin state. `ogblog::kMaxStringArgBytes` is 32.
 
 ## 11. The legacy `integrate` and `integrate2`
 
-Neither is called in production. `SimulatableBrawler::integrate` calls `integrate3`. The one caller of
-`integrate` is `DAttackAbsQualificationTest.cpp` (the near-pole rig, §9), and `integrate2` has **no
+⚠ **This section is history since og-brawler-feature-separation task A1 (2026-12-07), which deleted
+both from the header.** The quoted blocks below are their pre-conversion comments, kept as the record.
+
+Neither was called in production: `SimulatableBrawler::integrate` calls `integrate3`. The one caller of
+`integrate` was `DAttackAbsQualificationTest.cpp` (the near-pole rig, §9), and `integrate2` had **no
 caller anywhere in the tree**. Both read compile-time `false` placeholders where `integrate3` reads the
 inbound slice.
+
+A1 re-pointed the near-pole rig at `integrate3`, standing still on a flat ground sample with no inbound
+hit. For the rig's three aims, the aim angle and the rotation axis `setRadialSimulationInitialConditions`
+writes are bit-identical to the legacy path's, signed zeros included. Only the radial initial
+conditions' sequence id differs: `dAttackDirection::classify` picks the forward swing (4) for a stick at
+rest, where the legacy path picked 0 for a left press, and no assertion of the rig reads it.
+
+A frozen copy of both functions stays in og-brawler-tests, in A0a's legacy oracle (namespace
+`legacyMachine`, `Attack/LegacyMachineOracle.h`). It is a test instrument with its own definitions, not a
+caller of these.
 
 <!-- header lines 269-274 -->
 > [hit-resolution T1] Inbound-hit veto. Placeholder signal (always false until T2 threads the
@@ -646,8 +659,8 @@ inbound slice.
 > cancellation) and drop into HitFlinch; the switch below then lands in the HitFlinch case with
 > m_timeInCurrentState freshly reset.
 
-**R0.** In these two variants the placeholder is permanent. T2 gave the real signal to `integrate3`
-only, and as a parameter, not an `ExternalDeps` entry.
+**R0.** In these two variants the placeholder was permanent until A1 deleted them. T2 gave the real
+signal to `integrate3` only, and as a parameter, not an `ExternalDeps` entry.
 
 <!-- header lines 312-314 -->
 > [og-netcode-v2-field-defects task 9] Legacy variant. The guard block now arrives on the
@@ -677,7 +690,8 @@ only, and as a parameter, not an `ExternalDeps` entry.
 
 The four section banners, the `[Task 39]` label above the `SerializableFields` specializations, and six
 inline `/*!sic*/` markers. The markers sat on the two `attackState.attackTimer > 0.3` reads in each of
-`integrate`, `integrate2` and `integrate3`, and not on the `attackTimer < 0.1` reads. They have been there since og-brawler's first public commit, and nothing in
+`integrate`, `integrate2` and `integrate3` (the first two deleted since by og-brawler-feature-separation
+task A1, §11), and not on the `attackTimer < 0.1` reads. They have been there since og-brawler's first public commit, and nothing in
 the tree or its history records what they marked. Candidates, none confirmed: that the timer is the
 radial's value from the previous tick (the machine runs first), or that `0.3` is a `double` literal.
 
@@ -759,6 +773,9 @@ Verified against the tree on 2026-09-23.
 
 Also found: two references (20, 591) to `current_state.md` §D7, a file outside this repository. Their
 substance is the compile error in §1.
+
+⚠ **Row 2 since og-brawler-feature-separation task A1:** the legacy variants are deleted, so no variant
+keeps the placeholder (§11).
 
 ⚠ **Task 9 left no false claim in this header.** Its four hunks (the two legacy placeholders, the
 re-pointed projectile-block paragraph, the `Attacking` case's guard-block read) all describe
@@ -1090,8 +1107,9 @@ entry: it is not state and has no owner, it is re-sampled from wire-restored mov
 `integrate3` forwards it to every `launchHadouken` and `setRadialSimulationInitialConditions` call it
 makes, because those are the two places an attack's frame is fixed: the Hadouken launch writes the
 projectile's spawn position and direction, and the radial initial conditions fix the swing plane for the
-whole swing. The legacy `integrate` and `integrate2` (§11) pass a default `brawlerGround::GroundSample{}`,
-which is `simFrame::kUp`, so they keep their flat behaviour whatever the ground.
+whole swing. The legacy `integrate` and `integrate2` (§11) passed a default `brawlerGround::GroundSample{}`,
+which is `simFrame::kUp`, so they kept their flat behaviour whatever the ground, until
+og-brawler-feature-separation task A1 deleted them.
 
 Both receivers use the sample since og-ground-aligned-attacks task 5 (task 4 added the parameter and
 ignored it): `setRadialSimulationInitialConditions` builds the swing frame and `launchHadouken` the launch

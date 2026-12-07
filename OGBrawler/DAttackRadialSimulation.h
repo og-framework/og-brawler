@@ -362,7 +362,6 @@ void setIdlePose(float deltaSeconds,
 	const RuntimeBindings& bindings)
 {
 	auto& physics = input.getIntegrationUtils().getPhysicsAdapter();
-	const auto& activeAttackSequence = staticData.getAttackSequences()[state.currenSequenceId];
 
 	const glm::mat4x4 rootTransform = physics.getBodyTransform(bindings.ownBodyId);
 	glm::vec3 rootTranslation = glm::vec3(rootTransform[3]);
