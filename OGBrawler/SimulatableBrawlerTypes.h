@@ -8,6 +8,8 @@
 //
 // The integrate flow itself lives in SimulatableBrawler::integrate.
 
+#include <type_traits>
+#include <utility>
 #include <vector>
 #include "glm/vec3.hpp"
 #include "OGSimulation/SimulationFrame.h"
@@ -320,22 +322,37 @@ public:
     // these two.
     brawlerRadial::StaticDataSet m_radial;
     brawlerProjectile::StaticDataSet m_projectile;
-    // [og-brawler-feature-separation A8] Today's names and types, kept as references into
-    // m_radial and m_projectile so every reader still compiles (Revision 3: they stay).
-    DAttackCircle& m_attackCircle;
-    std::vector<DAttackRadialSequence>& m_attackSequences;
-    std::vector<HitReactionSpec>& m_hitReactions;
-    HitReactionSpec& m_projectileHitReaction;
+    // [og-brawler-feature-separation A8, A8b] Today's names, kept as read-only views into
+    // m_radial and m_projectile so every reader still compiles; writes go through the sets.
+    const DAttackCircle& m_attackCircle;
+    const std::vector<DAttackRadialSequence>& m_attackSequences;
+    const std::vector<HitReactionSpec>& m_hitReactions;
+    const HitReactionSpec& m_projectileHitReaction;
     // [movement-sim task 88] The projectile's reaction when the target is already in HitFlinch.
-    HitReactionSpec& m_projectileHitOnFlinchReaction;
-    dAttackRadialSimulation::StaticData& m_attackSimulationStaticData;
+    const HitReactionSpec& m_projectileHitOnFlinchReaction;
+    const dAttackRadialSimulation::StaticData& m_attackSimulationStaticData;
     dAttackGuardSimulation::StaticData m_guardSimulationStaticData;
-    brawlerProjectileSimulation::StaticData& m_projectileStaticData;
+    const brawlerProjectileSimulation::StaticData& m_projectileStaticData;
     brawlerMovementSimulation::StaticData m_movementStaticData;
     // [ringout task 2, 2026-09-13] See the constructor note above for why this is a member
     // rather than five more positional arguments into `m_movementStaticData`.
     brawlerRingout::StaticData m_ringoutStaticData;
 };
+
+static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_attackCircle))>>,
+    "StaticData::m_attackCircle is a read-only view: write through m_radial [og-brawler-feature-separation A8b]");
+static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_attackSequences))>>,
+    "StaticData::m_attackSequences is a read-only view: write through m_radial [og-brawler-feature-separation A8b]");
+static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_hitReactions))>>,
+    "StaticData::m_hitReactions is a read-only view: write through m_radial [og-brawler-feature-separation A8b]");
+static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_projectileHitReaction))>>,
+    "StaticData::m_projectileHitReaction is a read-only view: write through m_projectile [og-brawler-feature-separation A8b]");
+static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_projectileHitOnFlinchReaction))>>,
+    "StaticData::m_projectileHitOnFlinchReaction is a read-only view: write through m_projectile [og-brawler-feature-separation A8b]");
+static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_attackSimulationStaticData))>>,
+    "StaticData::m_attackSimulationStaticData is a read-only view: write through m_radial [og-brawler-feature-separation A8b]");
+static_assert(std::is_const_v<std::remove_reference_t<decltype((std::declval<StaticData&>().m_projectileStaticData))>>,
+    "StaticData::m_projectileStaticData is a read-only view: write through m_projectile [og-brawler-feature-separation A8b]");
 
 // [Task 55/60] Execution order validation — declared order must satisfy dependency edges.
 // The actual sub-sim integrate calls live in SimulatableBrawler::integrate; this
