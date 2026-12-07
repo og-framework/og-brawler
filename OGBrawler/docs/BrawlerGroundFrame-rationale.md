@@ -19,8 +19,8 @@ Fix this file; do not soften the header to match it.
 Ground-aligned attacks build every attack quantity (the swing plane, the aim, the guard pose, the
 projectile launch) in a ground-local frame whose up is the brawler's ground contact normal, then tilt it
 into the world with `surfaceFrame::tiltToSurface`. The normal comes from one place:
-`brawlerMovementSimulation::sampleAttackGround`, which `SimulatableBrawler::integrate` calls once per tick,
-before the attack machine, and hands by reference to the machine and the guard. `GroundSample` is the type
+`brawlerMovementSimulation::sampleAttackGround`, which `SimulatableBrawler::integrate` calls once per tick
+(through `brawlerMovement::attackGroundOf` since og-brawler-feature-separation task A6), before the attack machine, and hands by reference to the machine and the guard. `GroundSample` is the type
 of that hand-off.
 
 The header is a **leaf**: it includes glm, `OGSimulation/SimulationFrame.h` and

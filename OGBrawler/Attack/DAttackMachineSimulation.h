@@ -15,6 +15,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
+#include "OGBrawler/Movement/MovementRootQuery.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
@@ -311,8 +312,7 @@ void launchHadouken(float deltaTime,
 	const brawlerProjectileSimulation::StaticData& projSD =
 		input.getIntegrationUtils().getProjectileStaticData();
 	const glm::vec3 parentPosition = glm::vec3(
-		input.getIntegrationUtils().getPhysicsAdapter().getBodyTransform(
-			characterBindings.capsuleBodyId)[3]);
+		brawlerMovement::rootTransformOf(characterBindings, input.getIntegrationUtils().getPhysicsAdapter())[3]);
 
 	constexpr glm::vec3 aimFallback = simFrame::kForward;
 	const glm::vec3 aimXYraw = simFrame::flatten(surfaceFrame::tiltFromSurface(ground.normal, playerInput.aimDirection));

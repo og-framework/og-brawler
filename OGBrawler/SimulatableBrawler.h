@@ -8,6 +8,7 @@
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/MovementQueries.h"
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGSimulation/SimulationTimeContext.h"
 #include "OGSimulation/SimulationDependencies.h"
@@ -116,7 +117,7 @@ void SimulatableBrawler::integrate(
     // [og-ground-aligned-attacks task 4] THE PER-TICK GROUND SAMPLE, taken before the machine from the
     // wire-restored movement State, and handed to the machine and the guard. Off walkable
     // ground it is kUp (og-ground-aligned-attacks task 14 retired the compile-time knob).
-    const brawlerGround::GroundSample ground = brawlerMovementSimulation::sampleAttackGround(
+    const brawlerGround::GroundSample ground = brawlerMovement::attackGroundOf(
         state.get<brawlerMovementSimulation::State>(), staticData.m_movementStaticData, movementBindings, queryAdapter);
 
     {

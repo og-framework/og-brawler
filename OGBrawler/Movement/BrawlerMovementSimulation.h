@@ -526,6 +526,27 @@ inline glm::vec2 computeDesiredVelocityUV_Cadence(
     return state.committedStepDir * sd.stepSpeed;
 }
 
+inline glm::vec2 desiredPlanarVelocity(
+    const StaticData& sd, State& state, uint32_t tick,
+    glm::vec2 stickUV, glm::vec2 currentUV, float dt)
+{
+    glm::vec2 velocityUV(0.f);
+    switch (sd.model)
+    {
+    case MovementModel::ContinuousAccelBrake:
+        velocityUV = computeDesiredVelocityUV_ContinuousAccelBrake(sd, state, tick, stickUV, currentUV, dt);
+        break;
+    case MovementModel::Cadence:
+        velocityUV = computeDesiredVelocityUV_Cadence(sd, state, tick, stickUV, currentUV, dt);
+        break;
+    default:
+        OG_CHECK(false, "brawlerMovementSimulation::integrate - unhandled MovementModel");
+        velocityUV = glm::vec2(0.f);
+        break;
+    }
+    return velocityUV;
+}
+
 namespace detail
 {
 template <typename E> inline constexpr bool kHasLaunched  = requires { E::Launched;  };
@@ -890,19 +911,7 @@ void integrate(float deltaSeconds,
     }
     else
     {
-        switch (sd.model)
-        {
-        case MovementModel::ContinuousAccelBrake:
-            velocityUV = computeDesiredVelocityUV_ContinuousAccelBrake(sd, state, tick, stickUV, currentUV, dt);
-            break;
-        case MovementModel::Cadence:
-            velocityUV = computeDesiredVelocityUV_Cadence(sd, state, tick, stickUV, currentUV, dt);
-            break;
-        default:
-            OG_CHECK(false, "brawlerMovementSimulation::integrate - unhandled MovementModel");
-            velocityUV = glm::vec2(0.f);
-            break;
-        }
+        velocityUV = desiredPlanarVelocity(sd, state, tick, stickUV, currentUV, dt);
     }
 
     // ⛔G-09  docs/BrawlerMovementSimulation-guards.md

@@ -1099,7 +1099,8 @@ aim rotation axis (the second bullet).
 
 `integrate3` takes a last parameter `const brawlerGround::GroundSample& ground` (`BrawlerGroundFrame.h`),
 the brawler's ground normal for this tick. `SimulatableBrawler::integrate` computes it once per tick,
-before this call, with `brawlerMovementSimulation::sampleAttackGround`, and passes the same sample to the
+before this call, with `brawlerMovementSimulation::sampleAttackGround` (through `brawlerMovement::attackGroundOf` since
+og-brawler-feature-separation task A6), and passes the same sample to the
 guard sub-simulation. Like the inbound slice it is a plain by-reference parameter, not an `ExternalDeps`
 entry: it is not state and has no owner, it is re-sampled from wire-restored movement state every tick
 (`BrawlerGroundFrame-rationale.md` §2).

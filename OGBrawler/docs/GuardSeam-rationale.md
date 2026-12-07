@@ -22,6 +22,10 @@ kind's.
 `arcsOf`, `ringRadiusOf` and `raised` are declared in `HoldGuard.h`, which this header includes (`HoldGuard-rationale.md`
 §2 says why).
 
+`rootsCharacter` reads the bit as `brawlerMovement::kInputFlagHoldGuard`, through `MovementQueries.h`, since
+og-brawler-feature-separation task A6 (`MovementQueries-rationale.md` §6). Until then this header included
+`BrawlerMovementSimulation.h` for that one constant.
+
 ## 2. Bit-exact with what it replaced
 
 * `poseOf` returns the reader's own transform of the same body, through the same adapter, so both detectors and the

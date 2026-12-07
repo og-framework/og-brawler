@@ -15,6 +15,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/Movement/MovementQueries.h"
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimulationFrame.h"
 #include "glm/vec2.hpp"
@@ -214,12 +215,8 @@ namespace brawlerHitRouting
         static glm::vec2 directionAwayFromAttacker(const SimulatableBrawler& attacker,
                                                    const SimulatableBrawler& target)
         {
-            const glm::vec3 attackerPosition =
-                attacker.getAllState().getState()
-                    .get<brawlerMovementSimulation::State>().bodyState.position;
-            const glm::vec3 targetPosition =
-                target.getAllState().getState()
-                    .get<brawlerMovementSimulation::State>().bodyState.position;
+            const glm::vec3 attackerPosition = brawlerMovement::positionOf(attacker);
+            const glm::vec3 targetPosition = brawlerMovement::positionOf(target);
             return normalisedXY(targetPosition - attackerPosition, attackerAimXY(attacker));
         }
 
@@ -258,12 +255,8 @@ namespace brawlerHitRouting
                                        const glm::vec3& directionWorld,
                                        brawlerInboundHit::DerivedState& slice)
         {
-            OG_CHECK(staticData.m_movementStaticData.launchDecel > 0.f,
-                "brawlerHitRouting::System::resolveHitReaction - launchDecel must be POSITIVE. "
-                "A knockback's lockout is knockbackSpeed / launchDecel, so a zero decel is an "
-                "infinite slide paired with a zero-length lockout - the character would be sliding "
-                "and free to attack on the same tick, which is the exact window the lockout "
-                "exists to close.");
+            const float dwell = brawlerMovement::knockbackDwell(
+                staticData.m_movementStaticData, spec.knockbackSpeed, spec.lockoutDuration);
 
             const bool knockback = spec.kind == HitReactionKind::Knockback;
             slice.wasHitThisTick = true;
@@ -271,10 +264,7 @@ namespace brawlerHitRouting
             slice.knockbackSpeed = knockback ? spec.knockbackSpeed : 0.f;
             slice.hitDirectionXY = knockback ? directionXY : glm::vec2(0.f);
             slice.hitDirectionWorld = knockback ? directionWorld : glm::vec3(0.f);
-            slice.flinchDuration = knockback
-                ? glm::max(spec.lockoutDuration,
-                           spec.knockbackSpeed / staticData.m_movementStaticData.launchDecel)
-                : spec.lockoutDuration;
+            slice.flinchDuration = knockback ? dwell : spec.lockoutDuration;
         }
 
         std::unordered_map<uint32_t, SimulatableBrawler*> m_byRootBodyId;

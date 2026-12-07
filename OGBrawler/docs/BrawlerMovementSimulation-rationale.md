@@ -308,6 +308,10 @@ solver's, and the rewind remarks are history (the Jolt world restores and replay
 `JoltPhysicsFactory-rationale.md` §6). The same holds for "Chaos" in the other verbatim blocks of
 this file.*
 
+*Since og-brawler-feature-separation task A6 the `switch (sd.model)` of item 2 is the body of `desiredPlanarVelocity`,
+which follows the two model functions; step 3 calls it in its free branch (`MovementQueries-rationale.md` §5). It is
+still the only place `sd.model` is named, so a new model's `case` goes there.*
+
 > ### R0-03 — FALSE — an arithmetic elision, and the routing that came with it is CANCELLED
 >
 > ⛔ The paragraph below quotes the **margin** cost (10.264 B) and then the quotient
@@ -2720,7 +2724,8 @@ task 4's and task 13b's record.
 
 `sampleAttackGround(state, sd, bindings, query)`, a template on the query type, is the
 single source of the ground normal the attack code is built in. `SimulatableBrawler::integrate` calls it
-once per tick **before the machine**, from the movement `State` as the tick finds it, and hands the
+once per tick **before the machine** (through `brawlerMovement::attackGroundOf` since og-brawler-feature-separation
+task A6), from the movement `State` as the tick finds it, and hands the
 `brawlerGround::GroundSample` to the machine and the guard (`BrawlerGroundFrame-rationale.md` §1).
 
 - **One sweep:** one `probeGround` sweep (§28). (Until the flip, og-ground-aligned-attacks task 10, the

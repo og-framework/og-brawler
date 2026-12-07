@@ -24,6 +24,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
 #include "OGBrawler/Guard/GuardSeam.h"
+#include "OGBrawler/Movement/MovementQueries.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -42,11 +43,7 @@ OGSIM_OPTIMIZE_OFF
 namespace brawlerHitDetection
 {
 
-struct TargetCapsule
-{
-	float radius;
-	float halfHeight;
-};
+using brawlerMovement::TargetCapsule;
 
 inline constexpr int kCapsuleBandSamples = 17;
 static_assert(kCapsuleBandSamples % 2 == 1 && kCapsuleBandSamples >= 3,
@@ -315,7 +312,7 @@ void detectRadialHits(float deltaSeconds,
 	const auto& state = allState.getState();
 	detectRadialHits(deltaSeconds,
 		staticData.m_attackSimulationStaticData,
-		TargetCapsule{ staticData.m_movementStaticData.capsuleRadius, staticData.m_movementStaticData.capsuleHalfHeight },
+		brawlerMovement::targetCapsuleOf(staticData.m_movementStaticData),
 		state.get<dAttackRadialSimulation::InitialConditions>(),
 		state.get<dAttackRadialSimulation::State>(),
 		attacker.getPhysicsComposite().get<dAttackRadialSimulation::PhysicsDeclaration>().bindings,

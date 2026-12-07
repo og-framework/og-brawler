@@ -208,7 +208,10 @@ spec's speed and both directions (`hitDirectionXY` and, since og-ground-aligned-
 for a Stun, speed 0, both directions 0 and the spec's lockout. Routing resolves the dwell because it is
 the one place holding both the attack table and `launchDecel` (the rationale is the header comment
 of `BrawlerHitRoutingTest.cpp`, movement-sim task 27). The `OG_CHECK` on `launchDecel > 0` is the
-rule: a zero decel is an infinite slide with a zero-length lockout.
+rule: a zero decel is an infinite slide with a zero-length lockout. Since og-brawler-feature-separation task A6 the
+dwell and its `OG_CHECK` are `brawlerMovement::knockbackDwell` (`MovementQueries-rationale.md` §3):
+`resolveHitReaction` calls it as its first statement for every reaction, so the check still runs for a Stun, and only a
+Knockback writes the value.
 
 ### 4.2 Branch 2's direction: the swing tangent, falling back to away-from-attacker (movement-sim task 83)
 
