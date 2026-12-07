@@ -26,6 +26,8 @@
 #include "glm/common.hpp"
 #include "glm/gtc/matrix_transform.hpp"
 #include "OGSimulation/SimTrig.h"
+#include "OGBrawler/Attacks/Radial/RadialHitEmit.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitEmit.h"
 
 namespace brawlerHitRouting
 {
@@ -65,95 +67,11 @@ namespace brawlerHitRouting
                 slice = brawlerInboundHit::DerivedState{};
             }
 
-            for (const auto& [attackerId, attackerPtr] : ordered)
-            {
-                const auto& radialDerived =
-                    attackerPtr->getAllState().getDerivedState()
-                        .get<dAttackRadialSimulation::DerivedState>();
-                if (radialDerived.getHitsThisTick().empty())
-                    continue;
+            brawlerRadial::routeMeleeHits(ordered, this->m_byRootBodyId, staticData, &System::resolveHitReaction);
 
-                const unsigned int sequenceId =
-                    attackerPtr->getAllState().getState()
-                        .get<dAttackRadialSimulation::State>().currenSequenceId;
-                OG_CHECK(isRealAttackSequence(sequenceId)
-                      && sequenceId < staticData.m_hitReactions.size(),
-                    "brawlerHitRouting::System::preIntegrate - a radial DAMAGING hit was "
-                    "registered while the attacker's wire currenSequenceId is not a row of "
-                    "m_hitReactions. The reaction table is indexed by sequence id and the "
-                    "constructor asserts it covers m_attackSequences, so this is either a hit "
-                    "raised under the Hadouken sentinel (the radial sim early-returns on it and "
-                    "must raise none) or a table that stopped matching the sequence list.");
-                if (!isRealAttackSequence(sequenceId)
-                    || sequenceId >= staticData.m_hitReactions.size())
-                    continue;
-                const HitReactionSpec& spec = staticData.m_hitReactions[sequenceId];
+            brawlerProjectile::routeProjectileHits(ordered, this->m_byRootBodyId, staticData, &System::resolveHitReaction);
 
-                // ⛔G-04  docs/BrawlerHitRoutingSystem-guards.md
-                for (const auto& hit : radialDerived.getHitsThisTick())
-                {
-                    auto found = this->m_byRootBodyId.find(hit.hitRootBodyId.value);
-                    if (found == this->m_byRootBodyId.end())
-                        continue;
-                    SimulatableBrawler* target = found->second;
-                    if (target == attackerPtr)
-                        continue;
-                    // ⛔G-05  docs/BrawlerHitRoutingSystem-guards.md
-                    resolveHitReaction(
-                        staticData, spec,
-                        normalisedXY(hit.swingTangent,
-                                     directionAwayFromAttacker(*attackerPtr, *target)),
-                        meleeDirectionWorld(spec, hit.swingTangent, *attackerPtr, *target),
-                        target->editAllState().editDerivedState()
-                            .edit<brawlerInboundHit::DerivedState>());
-                }
-            }
-
-            for (const auto& [attackerId, attackerPtr] : ordered)
-            {
-                const auto& projState =
-                    attackerPtr->getAllState().getState().get<brawlerProjectileSimulation::State>();
-                const auto& projDetected =
-                    attackerPtr->getAllState().getDerivedState()
-                        .get<brawlerProjectileSimulation::DerivedState>().detectedThisTick;
-                for (std::size_t slotIndex = 0; slotIndex < projDetected.size(); ++slotIndex)
-                {
-                    const auto& detected = projDetected[slotIndex];
-                    if (detected.outcome != brawlerProjectileSimulation::SlotOutcome::Hit)
-                        continue;
-                    const auto& slot = projState.slots[slotIndex];
-                    auto found = this->m_byRootBodyId.find(detected.struckRootBodyId.value);
-                    if (found == this->m_byRootBodyId.end())
-                        continue;
-                    SimulatableBrawler* target = found->second;
-                    if (target == attackerPtr)
-                        continue;
-                    // ⛔G-06  docs/BrawlerHitRoutingSystem-guards.md
-                    const bool targetFlinching =
-                        target->getAllState().getState()
-                            .get<dAttackMachineSimulation::State>().m_currentState
-                        == DAttackState::HitFlinch;
-                    resolveHitReaction(
-                        staticData,
-                        targetFlinching ? staticData.m_projectileHitOnFlinchReaction
-                                        : staticData.m_projectileHitReaction,
-                        normalisedXY(slot.spawnDir, glm::vec2(1.f, 0.f)),
-                        projectileDirectionWorld(slot.spawnDir),
-                        target->editAllState().editDerivedState()
-                            .edit<brawlerInboundHit::DerivedState>());
-                }
-            }
-
-            for (const auto& [attackerId, attackerPtr] : ordered)
-            {
-                if (attackerPtr->getAllState().getDerivedState()
-                        .get<dAttackRadialSimulation::DerivedState>().getGuardBlockedThisTick())
-                {
-                    // ⛔G-07  docs/BrawlerHitRoutingSystem-guards.md
-                    attackerPtr->editAllState().editDerivedState()
-                        .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
-                }
-            }
+            brawlerRadial::flagGuardBlockedAttackers(ordered);
         }
 
         void onCharacterRegistered(unsigned int id,
@@ -180,75 +98,6 @@ namespace brawlerHitRouting
         }
 
     private:
-        static glm::vec2 normalisedXY(const glm::vec3& v, const glm::vec2& fallback)
-        {
-            const glm::vec2 xy = simFrame::planar(v);
-            const float lengthSq = glm::dot(xy, xy);
-            return lengthSq > 0.f ? xy * (1.f / glm::sqrt(lengthSq)) : fallback;
-        }
-
-        static glm::mat4 attackerAimRotation(const SimulatableBrawler& attacker)
-        {
-            const dAttackRadialSimulation::InitialConditions& ic =
-                attacker.getAllState().getState()
-                    .get<dAttackRadialSimulation::InitialConditions>();
-            constexpr glm::vec3 aimFallbackAxis = simFrame::withHeight(glm::vec3(0.f), -1.f);
-            static_assert(simFrameDetail::sameBits(aimFallbackAxis, glm::vec3(0.f, -1.f, 0.f)),
-                "aimFallbackAxis must stay (0,-1,0) with +0 zeros: the same constant as the machine's near-pole turn axis (not the stored axis, which is toAngleAxis's), used here only when the stored initialAimRotationAxis is zero. "
-                "Not simFrame::kTurnAxis or kUp: they are +Y since og-sim-metres-yup task 26, and rotate(a, +Y) is rotate(-a, -Y), a mirrored fallback aim. "
-                "Not -simFrame::kUp or kUp * -1.f: their -0 zeros differ from the machine's axis. "
-                "Was the chart-P simFrame::kTurnAxis.");
-            const glm::vec3 axis =
-                (glm::dot(ic.initialAimRotationAxis, ic.initialAimRotationAxis) > 0.f)
-                    ? ic.initialAimRotationAxis
-                    : aimFallbackAxis;
-            return simTrig::rotate(glm::mat4(1.f), ic.initialAimAngle, axis);
-        }
-
-        static glm::vec2 attackerAimXY(const SimulatableBrawler& attacker)
-        {
-            constexpr glm::vec4 forward4(simFrame::kForward, 0.f);
-            const glm::vec3 aim = glm::vec3(attackerAimRotation(attacker) * forward4);
-            return normalisedXY(aim, glm::vec2(1.f, 0.f));
-        }
-
-        static glm::vec2 directionAwayFromAttacker(const SimulatableBrawler& attacker,
-                                                   const SimulatableBrawler& target)
-        {
-            const glm::vec3 attackerPosition = brawlerMovement::positionOf(attacker);
-            const glm::vec3 targetPosition = brawlerMovement::positionOf(target);
-            return normalisedXY(targetPosition - attackerPosition, attackerAimXY(attacker));
-        }
-
-        static glm::vec3 meleeDirectionWorld(const HitReactionSpec& spec,
-                                             const glm::vec3& swingTangent,
-                                             const SimulatableBrawler& attacker,
-                                             const SimulatableBrawler& target)
-        {
-            const bool authored = spec.directionSource == HitDirectionSource::AuthoredInSwingFrame;
-            const bool authoredUsable =
-                glm::dot(spec.authoredDirection, spec.authoredDirection) > 0.f;
-            OG_CHECK(!authored || authoredUsable,
-                "brawlerHitRouting::System::meleeDirectionWorld - a row whose directionSource is "
-                "AuthoredInSwingFrame must author a NON-ZERO authoredDirection. Routing normalises "
-                "it, so a zero vector is a NaN knockback direction; the row falls back to the "
-                "swing tangent instead.");
-            if (authored && authoredUsable)
-                return glm::normalize(glm::mat3(attackerAimRotation(attacker)) * spec.authoredDirection);
-            const glm::vec2 xy = simFrame::planar(swingTangent);
-            // ⛔G-08  docs/BrawlerHitRoutingSystem-guards.md
-            return glm::dot(xy, xy) > 0.f
-                ? glm::normalize(swingTangent)
-                : simFrame::compose(directionAwayFromAttacker(attacker, target), 0.f);
-        }
-
-        static glm::vec3 projectileDirectionWorld(const glm::vec3& spawnDir)
-        {
-            return glm::dot(spawnDir, spawnDir) > 0.f
-                ? glm::normalize(spawnDir)
-                : simFrame::compose(glm::vec2(1.f, 0.f), 0.f);
-        }
-
         static void resolveHitReaction(const simulatableBrawler::StaticData& staticData,
                                        const HitReactionSpec& spec,
                                        const glm::vec2& directionXY,

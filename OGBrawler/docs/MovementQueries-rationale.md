@@ -14,7 +14,7 @@ before A6, the same expression, so every caller gets the bits it got before (§2
 
 | name | replaces | caller |
 |---|---|---|
-| `brawlerMovement::positionOf(brawler)` | `brawler.getAllState().getState().get<brawlerMovementSimulation::State>().bodyState.position`, twice in `brawlerHitRouting::System::directionAwayFromAttacker` | routing's away-from-attacker fallback (`BrawlerHitRoutingSystem-rationale.md` §4.2) |
+| `brawlerMovement::positionOf(brawler)` | `brawler.getAllState().getState().get<brawlerMovementSimulation::State>().bodyState.position`, twice in `brawlerRadial::directionAwayFromAttacker` | routing's away-from-attacker fallback (`BrawlerHitRoutingSystem-rationale.md` §4.2) |
 | `brawlerMovement::targetCapsuleOf(sd)` | `TargetCapsule{ sd.capsuleRadius, sd.capsuleHalfHeight }` in the per-character `brawlerHitDetection::detectRadialHits` | the radial detector, and the test helper `shippedCapsule()` in `BrawlerAttackBandTest.cpp` |
 | `brawlerMovement::knockbackDwell(sd, knockbackSpeed, lockoutDuration)` | `glm::max(spec.lockoutDuration, spec.knockbackSpeed / launchDecel)` and the `OG_CHECK` on `launchDecel > 0` in `brawlerHitRouting::System::resolveHitReaction` | `resolveHitReaction` (§3) |
 | `brawlerMovement::attackGroundOf(state, sd, bindings, query)` | the call `brawlerMovementSimulation::sampleAttackGround(state, sd, bindings, query)` in `SimulatableBrawler::integrate` | the composite, once per tick before the machine (`BrawlerGroundFrame-rationale.md`) |

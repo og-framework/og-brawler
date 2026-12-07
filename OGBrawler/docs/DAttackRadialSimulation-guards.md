@@ -69,7 +69,7 @@ ticks that leave `integrate` early.
   directly, so they would still pass. Nothing else guarantees the call. And it would move the clear
   into a file that owns no part of this slice's lifetime.
 
-**What breaks if the edit is made.** Routing (`BrawlerHitRoutingSystem.h`) iterates
+**What breaks if the edit is made.** Routing (`RadialHitEmit.h`) iterates
 `getHitsThisTick()` every pass. A stale entry re-fires the knockback, lockout and stun on
 every remaining tick of the swing: the 13 m throw of movement-sim task 83.
 `HitRouting.RadialHitFiresOnceAcrossTheSwing` is the end-to-end pin.
