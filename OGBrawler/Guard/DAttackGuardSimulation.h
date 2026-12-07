@@ -9,6 +9,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Guard/HoldGuard.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SimulationDependencies.h"
@@ -334,7 +335,7 @@ void integrate(float deltaSeconds,
 	// changed the machine state would leave the toggle desynced from it. The write is
 	// a SetQueryEnabled on the physics thread and is idempotent, so it is simply done
 	// every tick.
-	if (attackMachineSimulation.m_currentState != DAttackState::Idle)
+	if (!brawlerGuard::raised(attackMachineSimulation.m_currentState))
 	{
 		for (const auto& shapeId : bindings.shapeIds)
 			queryAdapter.disableShape(shapeId);

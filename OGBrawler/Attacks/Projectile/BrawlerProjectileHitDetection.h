@@ -13,7 +13,7 @@
 #include "OGSimulation/SurfaceFrame.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
-#include "OGBrawler/Guard/HoldGuard.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "glm/vec3.hpp"
 #include "glm/mat4x4.hpp"
@@ -165,11 +165,11 @@ void detectProjectileHits(float deltaSeconds, std::uint32_t tick,
 		glm::vec3 targetRootPosition(0.f);
 		if (contact.guard.has_value())
 		{
-			const glm::mat4 guardTransform = physics.getBodyTransform(contact.guard->bodyId);
-			targetRootPosition = glm::vec3(guardTransform[3]);
-			detection.guardUp = surfaceFrame::surfaceUpOf(guardTransform);
+			const brawlerGuard::GuardPose guardPose = brawlerGuard::poseOf(contact.guard->bodyId, physics);
+			targetRootPosition = glm::vec3(guardPose.transform[3]);
+			detection.guardUp = guardPose.up;
 			// ⛔G-06  docs/BrawlerProjectileHitDetection-guards.md
-			blocked = projectileGuardBlocks(guardTransform, slot.spawnDir, staticData.guardMiddleSectionHalfAngle);
+			blocked = brawlerGuard::respond(guardPose, brawlerGuard::Missile{ slot.spawnDir }) == brawlerGuard::GuardOutcome::Blocked;
 		}
 
 		detection.outcome            = blocked ? SlotOutcome::BlockedByGuard : SlotOutcome::Hit;

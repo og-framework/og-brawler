@@ -23,7 +23,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
-#include "OGBrawler/Guard/HoldGuard.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -254,7 +254,7 @@ void detectRadialHits(float deltaSeconds,
 		else
 		{
 			const auto& hit = queryReport[actorHit.guardHitIndex];
-			const glm::mat4x4 guardTransform = physics.getBodyTransform(hit.bodyId);
+			const brawlerGuard::GuardPose guardPose = brawlerGuard::poseOf(hit.bodyId, physics);
 
 			// ∴D-03  docs/BrawlerHitDetectionSystem-rationale.md
 			auto weaponHitIndicatorPositionIn = [&](const glm::vec3& weaponDirection, const glm::vec3& attacker, const glm::vec3& opponent) -> glm::vec3 {
@@ -287,7 +287,8 @@ void detectRadialHits(float deltaSeconds,
 			};
 
 			// ∴D-04  docs/BrawlerHitDetectionSystem-rationale.md
-			if (wouldGuardBlock(initialConditions.activeAttackSequence, rootTranslation, guardTransform, hit.objectPosition))
+			if (brawlerGuard::respond(guardPose, brawlerGuard::Swing{ rootTranslation, hit.objectPosition,
+					swingLaneOf(initialConditions.activeAttackSequence) }) == brawlerGuard::GuardOutcome::Blocked)
 			{
 				derivedState.editGuardBlockedThisTick() = true;
 				derivedState.editGuardHits().push_back({ weaponHitIndicatorPosition(), hit.rootBodyId });

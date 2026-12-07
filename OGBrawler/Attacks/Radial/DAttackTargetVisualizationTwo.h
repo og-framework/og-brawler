@@ -8,6 +8,7 @@
 #include "glm/ext/scalar_constants.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
@@ -117,8 +118,7 @@ void visualize(const Input<SpatialQueryAdapterType, RendererFunctorType>& input,
 	// ogbrawler-guardandattackvizrework for context.
 	if (input.getShowLegacyEnemyRangeArcs())
 	{
-	const glm::mat4 guardTransform = glm::translate(glm::mat4(1.f), guardState.bodyState.position)
-	                                * glm::mat4_cast(guardState.bodyState.rotation);
+	const glm::mat4 guardTransform = brawlerGuard::vizPoseOf(guardState).transform;
 	const glm::vec3 guardTranslation = glm::vec3(guardTransform[3]);
 	const glm::mat3x3 guardRotation = glm::mat3x3(guardTransform);
 	glm::vec3 guardForward = simFrame::forwardColumn(guardTransform);
@@ -133,10 +133,11 @@ void visualize(const Input<SpatialQueryAdapterType, RendererFunctorType>& input,
 	if (queryReport.empty())
 		return;
 	
-	const float shieldAngle = 0.25f;
-	const float outerShieldAngle = glm::pi<float>()*0.5;
-	const float shieldAngleDiff = outerShieldAngle - shieldAngle;
-	const float middlePointShieldAngle = shieldAngle + (shieldAngleDiff*0.5f);
+	const brawlerGuard::GuardArcs guardArcs = brawlerGuard::arcsOf();
+	const float middleArc = guardArcs.middle;
+	const float outerArc = guardArcs.outer;
+	const float arcDiff = outerArc - middleArc;
+	const float middlePointArcAngle = middleArc + (arcDiff*0.5f);
 
 	// [og-ground-aligned-attacks task 11] The guard arcs lie in the plane normal to the guard
 	// body's up, idle and attacking (the user's OQ9 ruling): each defender's position and the aim
@@ -168,7 +169,7 @@ void visualize(const Input<SpatialQueryAdapterType, RendererFunctorType>& input,
 
 		const float arcRadius = std::min(staticData.getAttackCircle().getOuterRadius(), glm::length(collisionDirection));
 		const float targetAngleDifference = std::acos(glm::dot(normalizedCollisionDirection, indicatorAim));
-		if (targetAngleDifference > outerShieldAngle)
+		if (targetAngleDifference > outerArc)
 			continue;
 
 		glm::vec3 closeGuardPoint = rootTranslation + normalizedCollisionDirection * staticData.getAttackCircle().getInnerRadius();
@@ -177,41 +178,41 @@ void visualize(const Input<SpatialQueryAdapterType, RendererFunctorType>& input,
 		//rendererFunctor.drawLine(closeGuardPoint, collidingPosition, 2, 1.f);
 
 		const glm::vec3 guardAxis = glm::cross(normalizedCollisionDirection, indicatorAim);
-		dAttackVisualizationUtils::drawSegmentOutline(indicatorRenderer, rootTranslation, normalizedCollisionDirection, guardAxis, shieldAngle * 2.f, staticData.getAttackCircle().getInnerRadius(), 0.f, 2, 0.01f);
-		glm::mat4 leftMiddlePointShieldRotation = glm::rotate(glm::mat4(1.f), middlePointShieldAngle, guardAxis);
+		dAttackVisualizationUtils::drawSegmentOutline(indicatorRenderer, rootTranslation, normalizedCollisionDirection, guardAxis, middleArc * 2.f, staticData.getAttackCircle().getInnerRadius(), 0.f, 2, 0.01f);
+		glm::mat4 leftMiddlePointShieldRotation = glm::rotate(glm::mat4(1.f), middlePointArcAngle, guardAxis);
 		glm::vec3 leftMiddlePointDirection = glm::vec3(leftMiddlePointShieldRotation * normalizedCollisionDirection4);		
-		glm::mat4 rightMiddlePointShieldRotation = glm::rotate(glm::mat4(1.f), middlePointShieldAngle, -guardAxis);
+		glm::mat4 rightMiddlePointShieldRotation = glm::rotate(glm::mat4(1.f), middlePointArcAngle, -guardAxis);
 		glm::vec3 rightMiddlePointDirection = glm::vec3(rightMiddlePointShieldRotation * normalizedCollisionDirection4);
-	/*	dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, leftMiddlePointDirection, guardAxis, shieldAngleDiff, staticData.getAttackCircle().getInnerRadius(), 1.f, 2, 1.f);
-		dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, rightMiddlePointDirection, -guardAxis, shieldAngleDiff, staticData.getAttackCircle().getInnerRadius(), 1.f, 2, 1.f);*/
+	/*	dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, leftMiddlePointDirection, guardAxis, arcDiff, staticData.getAttackCircle().getInnerRadius(), 1.f, 2, 1.f);
+		dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, rightMiddlePointDirection, -guardAxis, arcDiff, staticData.getAttackCircle().getInnerRadius(), 1.f, 2, 1.f);*/
 
 		if (!isAttacking)
 		{
-			if (targetAngleDifference < shieldAngle)
+			if (targetAngleDifference < middleArc)
 			{
-				//dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, normalizedCollisionDirection, guardAxis, shieldAngle*2.f, arcRadius, 0.f, 2, 1.f);
+				//dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, normalizedCollisionDirection, guardAxis, middleArc*2.f, arcRadius, 0.f, 2, 1.f);
 
-				dAttackVisualizationUtils::drawSegmentSolid(indicatorRenderer, rootTranslation, normalizedCollisionDirection, guardAxis, shieldAngle * 2.f, staticData.getAttackCircle().getInnerRadius(), 0.01f, 2, 0.01f);
-				const float segmentLength = shieldAngle * 2.f * staticData.getAttackCircle().getInnerRadius();
-				//dAttackVisualizationUtils::drawArcTriangle(rendererFunctor, rootTranslation, normalizedCollisionDirection, guardAxis, shieldAngle * 2.f, staticData.getAttackCircle().getInnerRadius(), 2);
+				dAttackVisualizationUtils::drawSegmentSolid(indicatorRenderer, rootTranslation, normalizedCollisionDirection, guardAxis, middleArc * 2.f, staticData.getAttackCircle().getInnerRadius(), 0.01f, 2, 0.01f);
+				const float segmentLength = middleArc * 2.f * staticData.getAttackCircle().getInnerRadius();
+				//dAttackVisualizationUtils::drawArcTriangle(rendererFunctor, rootTranslation, normalizedCollisionDirection, guardAxis, middleArc * 2.f, staticData.getAttackCircle().getInnerRadius(), 2);
 			
 				const glm::vec3 guardDirection = rootTranslation + normalizedCollisionDirection * staticData.getAttackCircle().getInnerRadius() - collidingPosition;
 				//rendererFunctor.drawLine(rootTranslation + normalizedCollisionDirection * staticData.getAttackCircle().getInnerRadius(), collidingPosition, 0, 2.f);
-				//rendererFunctor.drawCircleArc(collidingPosition, -normalizedCollisionDirection, glm::length(guardDirection), shieldAngle * 2.f, 0, 1.f);
+				//rendererFunctor.drawCircleArc(collidingPosition, -normalizedCollisionDirection, glm::length(guardDirection), middleArc * 2.f, 0, 1.f);
 				const float predictedAttackArcAngle = segmentLength / glm::length(guardDirection);
 				//dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, collidingPosition, -normalizedCollisionDirection, guardAxis, predictedAttackArcAngle, length(guardDirection), 0.f, 0, 1.f);
 			}
 			else
 			{
-				glm::mat4 middlePointShieldRotation = glm::rotate(glm::mat4(1.f), middlePointShieldAngle, guardAxis);
+				glm::mat4 middlePointShieldRotation = glm::rotate(glm::mat4(1.f), middlePointArcAngle, guardAxis);
 				glm::vec3 middlePointDirection = glm::vec3(middlePointShieldRotation * normalizedCollisionDirection4);
-				//dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, middlePointDirection, guardAxis, shieldAngleDiff, arcRadius, 0.f, 2, 1.f);
+				//dAttackVisualizationUtils::drawSegmentOutline(rendererFunctor, rootTranslation, middlePointDirection, guardAxis, arcDiff, arcRadius, 0.f, 2, 1.f);
 
-				dAttackVisualizationUtils::drawSegmentSolid(indicatorRenderer, rootTranslation, middlePointDirection, guardAxis, shieldAngleDiff, staticData.getAttackCircle().getInnerRadius(), 0.01f, 2, 0.01f);
+				dAttackVisualizationUtils::drawSegmentSolid(indicatorRenderer, rootTranslation, middlePointDirection, guardAxis, arcDiff, staticData.getAttackCircle().getInnerRadius(), 0.01f, 2, 0.01f);
 
 				glm::vec4 middlePointDirection4(middlePointDirection, 0.f);
 
-				glm::mat4 innerRotaition = glm::rotate(glm::mat4(1.f), shieldAngleDiff * 0.5f, guardAxis);
+				glm::mat4 innerRotaition = glm::rotate(glm::mat4(1.f), arcDiff * 0.5f, guardAxis);
 				glm::vec3 innerCollisionDirection = glm::vec3(innerRotaition * middlePointDirection4);
 				const glm::vec3 innerGuardPoint = rootTranslation + innerCollisionDirection * staticData.getAttackCircle().getInnerRadius();
 				//rendererFunctor.drawLine(innerGuardPoint, collidingPosition, 0, 1.f);
@@ -223,7 +224,7 @@ void visualize(const Input<SpatialQueryAdapterType, RendererFunctorType>& input,
 				//rendererFunctor.drawCircleArc(collidingPosition, (predictedDirectionRotation * glm::vec4(normalizedTargetAttackDirection, 0.f)) * targetAttackDirectionLength, targetAttackDirectionLength, predictedAttackArcAngle, 0, 1.f);
 
 
-				//dAttackVisualizationUtils::drawArcTriangle(rendererFunctor, rootTranslation, middlePointDirection, guardAxis, shieldAngleDiff, staticData.getAttackCircle().getInnerRadius(), 2);
+				//dAttackVisualizationUtils::drawArcTriangle(rendererFunctor, rootTranslation, middlePointDirection, guardAxis, arcDiff, staticData.getAttackCircle().getInnerRadius(), 2);
 			}
 		}
 	}

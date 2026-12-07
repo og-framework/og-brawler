@@ -21,52 +21,13 @@ header, cited as `<!-- pristine lines A-B -->`. The full comment archive is rati
 **Retired by og-syncedInput-rework task 4:** G-01 and G-02, with the radial `PlayerInput` they stood
 on ([§R](#r-retired-ids)).
 
+**Re-homed by og-brawler-feature-separation task A5:** G-03, the block predicate's outer gate, to `HoldGuard-guards.md`
+G-01, with the predicate ([§R](#r-retired-ids)).
+
 **Not here, because a check holds them now** (rationale §6): `StaticData` non-copyable
 (`static_assert`), `DerivedState` reserve-not-resize (`OG_CHECK`), and the Hadouken-sentinel
 return staying ahead of `setInitialConditions` (`OG_CHECK`). Two more were already compiler-held
 before this task: the `RuntimeBindings` alias and the `staticDataOf` member template.
-
----
-
-## G-03 — `wouldGuardBlock`'s outer gate stays POSITIVE (`td < outerShieldAngle`)
-
-**Tag site:** `HoldGuard.h`, on `if (td < outerShieldAngle)` in `wouldGuardBlock`.
-
-**The fence, verbatim** <!-- pristine lines 373-374 -->:
-```
-// preserved verbatim), and the POSITIVE `td < outerShieldAngle` gate (NOT a negated
-// early-return) preserves the sim's "NaN falls through to attack-lands" semantics.
-```
-
-**The prohibition.** Do not rewrite the gate as an early return such as
-`if (td >= outerShieldAngle) return false;`.
-
-**Why, re-derived at task 19.** `td = std::acos(dot(...))`. If rounding pushes the dot of two unit
-vectors past 1, `td` is NaN while `normalizedCollisionDirection` is still finite. With the
-positive gate, `NaN < x` is false, the function returns `false`, and the attack lands. With the
-negated early return, `NaN >= x` is also false. Control then falls into the inner test,
-`td < shieldAngle` is false, and the `else` arm reads `side`, on the flat branch
-`simFrame::turnComponent(guardAxis)` (the
-component along the turn axis, `y` in the shipped frame since og-sim-metres-yup task 26) of a finite, near-zero `glm::cross`. That component can have
-either sign, so the swing can be reported as **blocked** on NaN.
-(A NaN from `normalize` of a zero vector propagates into `guardAxis` and `side` and returns `false` under
-both forms. Only the rounding NaN separates them.)
-
-**One branch since og-ground-aligned-attacks task 14b.** From task 7 the predicate computed `td` and
-`side` in one of two branches, flat or the guard's plane, and then ran one shared decision block, so this
-gate had a single site for both. Task 14b retired the flat branch (`DAttackRadialSimulation-rationale.md`
-§7), and with it the unclamped `std::acos` the paragraph above derives from. The remaining computation
-clamps the dot to [−1, 1] before its `acos` and returns `false` on a zero projected direction before the
-gate. Since og-input-latency task 22 that `acos` is `simTrig::acos`, which clamps its input itself. So for finite, non-degenerate inputs the rounding NaN above no longer reaches the gate [derived from
-the clamp]. The gate stays positive, so the fall-through holds again if an unclamped `td` comes back. Keep
-the one decision block: a second copy of it is a second site this tag does not cover.
-
-**What breaks if the edit is made.** Since task 14b, nothing observable for finite inputs: the clamp
-alone keeps `td` finite. The edit removes the second of two defences. If the clamp is then dropped too,
-near-collinear guard contacts become blocks where the shipped predicate lets them through. The detector and
-the block-prediction visualization both change, and no test pins this case.
-
-**Score (§9.1): substitution on the tagged statement → `yes`.**
 
 ---
 
@@ -220,7 +181,7 @@ is recorded in rationale §4.4.
 
 ## §R Retired ids
 
-⛔ **Spent forever.** Neither number may appear as a `⛔G-nn` tag again.
+⛔ **Spent forever.** No number here may appear as a `⛔G-nn` tag in this doc again.
 
 ---
 
@@ -322,3 +283,13 @@ BrawlerSyncedPlayerInput-guards.md."* (the value-initialised aim differs from it
 which carried this entry's prohibition from task 2 on, were retired into the assertions in the same
 change (`BrawlerSyncedPlayerInput-guards.md` §R).
 
+
+---
+
+### G-03 — RETIRED (og-brawler-feature-separation task A5, 2026-12-07): moved to `HoldGuard-guards.md` G-01
+
+**Was:** *`wouldGuardBlock`'s outer gate stays POSITIVE (`td < outerShieldAngle`)*, on `if (td < outerShieldAngle)`.
+
+**Why it retired.** Its statement left this header. og-brawler-feature-separation task A4 moved `wouldGuardBlock` into
+`Guard/HoldGuard.h` verbatim, with the tag; task A5 put it in `brawlerGuard::hold` and moved this entry, verbatim after an
+R0 check, to `HoldGuard-guards.md` as G-01, and the tag there now names that doc. ⛔ The number 3 is spent here.

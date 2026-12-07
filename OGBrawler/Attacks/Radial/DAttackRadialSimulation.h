@@ -15,6 +15,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
+#include "OGBrawler/Guard/HoldGuard.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationComparisonGlm.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
@@ -264,6 +265,17 @@ struct Dependencies {
 
 
 OGBRAWLER_API DAttackSegment getAttackSegment(const InitialConditions& initialConditions, const StaticData& staticData, const glm::vec3& directionInRotationPlane);
+
+inline brawlerGuard::SwingLane swingLaneOf(unsigned int activeAttackSequence)
+{
+	if (activeAttackSequence == 4)
+		return brawlerGuard::SwingLane::Centre;
+	if (activeAttackSequence == 0 || activeAttackSequence == 2)
+		return brawlerGuard::SwingLane::FromLeft;
+	if (activeAttackSequence == 1 || activeAttackSequence == 3)
+		return brawlerGuard::SwingLane::FromRight;
+	return brawlerGuard::SwingLane::Unblockable;
+}
 
 
 namespace

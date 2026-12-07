@@ -373,6 +373,15 @@ two rigs whose engine handles differ byte for byte. Planting the per-process roo
 
 ## 7. `wouldGuardBlock` — the shared block predicate
 
+⚠ **og-brawler-feature-separation tasks A4 and A5 (2026-12-07).** The predicate is `brawlerGuard::hold::wouldGuardBlock`
+in `Guard/HoldGuard.h`: A4 moved it there verbatim, and A5 put it in `brawlerGuard::hold` and gave it a lane
+(`brawlerGuard::SwingLane`) where it took the sequence id. Both callers reach it through `brawlerGuard::respond`
+(`GuardSeam.h`) with a `brawlerGuard::Swing`. The sequence-to-lane map is this header's
+`dAttackRadialSimulation::swingLaneOf`: 4 to `Centre`, 0 and 2 to `FromLeft`, 1 and 3 to `FromRight`, any other id to
+`Unblockable`, which no lane test matches. Below, "sequence 4" is the `Centre` lane, {0, 2} `FromLeft` and {1, 3}
+`FromRight`; "activeAttackSequence" is the lane. Its arcs are `brawlerGuard::arcsOf()` (`HoldGuard-rationale.md` §3), and
+guard G-03 is `HoldGuard-guards.md` G-01. This section stays here; `HoldGuard-rationale.md` §4 points back to it.
+
 A pure function with no side effects. It is shared by the detector
 (`brawlerHitDetection::detectRadialHits`) and the attacker-side block-prediction visualization
 (`dAttackBlockPredictionVisualization`). It returns true if and only if a swing of
@@ -387,7 +396,7 @@ Between that and `outerShieldAngle = pi/2`, the sign of `side` picks sequences {
 about up that is its component along the turn axis (`simFrame::turnComponent`, its y in the shipped
 frame), which the flat branch read until task 14b. Under chart P, before og-sim-metres-yup task 26, the turn axis was −Y, the component
 was −y and the two comparisons were the other way round; the swap keeps every side.
-The positive outer gate is guard G-03.
+The positive outer gate is guard G-03 (`HoldGuard-guards.md` G-01 since A5).
 
 **The guard's plane (og-ground-aligned-attacks task 7, design §3.3; the only branch since task 14b).**
 The test runs in the plane of the guard, whose up is `surfaceFrame::surfaceUpOf(guardTransform)`: the
@@ -431,7 +440,8 @@ pose's image of `simFrame::kUp`. Since task 6 the guard pose is the ground tilt 
   down-slope into a guard that faces down-slope makes `td` = 30° by the world-height expressions, outside
   `shieldAngle`, and is not blocked; in the guard's plane `td` is about 0 and it is blocked.
 * **The second caller.** `DAttackBlockPredictionVisualization.h` calls this predicate on the guard
-  transform the game thread reads (`input.getPhysicsReader().getBodyTransform(…)`). It is the only
+  transform the game thread reads (`input.getPhysicsReader().getBodyTransform(…)`; since A5 through
+  `brawlerGuard::poseOf` and `brawlerGuard::respond`). It is the only
   caller outside the sim (task 7 grep: the detector in `BrawlerHitDetectionSystem.h` and that
   visualization). It was not edited: the guard poses it reads are the ones the guard sub-simulation
   writes, so when the knob flipped (task 10) the block-prediction display took the slope branch on its
@@ -455,16 +465,18 @@ pose's image of `simFrame::kUp`. Since task 6 the guard pose is the ground tilt 
   code by hand, and all of that can drift.
 * **"Constants and the outer gate mirror the inline check this predicate was extracted from
   exactly"** describes an extraction whose source no longer exists. There is no inline check left
-  to mirror. The constants are gameplay values. ⚠ `shieldAngle` (0.25 rad) is mirrored by the
-  projectile's `guardMiddleSectionHalfAngle` argument in `SimulatableBrawlerTypes.h`, and nothing
-  checks that the two agree.
+  to mirror. The constants are gameplay values. ⚠ `shieldAngle` (0.25 rad) was mirrored by the
+  projectile's half-angle argument in `SimulatableBrawlerTypes.h`, and nothing checked that the two
+  agreed. Since og-brawler-feature-separation task A5 both predicates read `brawlerGuard::arcsOf().middle`, and
+  `GuardSeam.ArcAndRingBitsArePinned` pins its bits.
 * **The `0.5` double literal's "implicit narrowing, preserved verbatim" is value-neutral.**
   Multiplying by 0.5 only changes the exponent, so the product is exact in both float and double.
   `static_assert(float(glm::pi<float>() * 0.5) == glm::pi<float>() * 0.5f)` and
   `== glm::half_pi<float>()` both compile (task 19). The trailing "matches sim" comment is moot: the
   predicate IS what the sim calls.
-* The predicate still lives in this header because the visualization includes it, and it stays
-  here after detection moved (see `BrawlerHitDetectionSystem-rationale.md` §4).
+* The predicate lived in this header because the visualization included it, and it stayed here after
+  detection moved (see `BrawlerHitDetectionSystem-rationale.md` §4), until og-brawler-feature-separation task A4
+  moved it to `Guard/HoldGuard.h`.
 
 ## 8. `integrate`
 

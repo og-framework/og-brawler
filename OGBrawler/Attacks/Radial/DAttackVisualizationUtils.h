@@ -12,6 +12,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimulationFrame.h"
@@ -318,14 +319,12 @@ inline bool drawsWorldAligned(const glm::vec3& up)
 	return surfaceFrame::isFlat(up) || !(glm::dot(worldUp, up) > 0.f);
 }
 
-// The guard body's up, from its body transform built the way DAttackTargetVisualizationTwo.h
-// builds guardTransform. dAttackGuardSimulation::integrate poses the guard in the ground frame
-// every tick (og-ground-aligned-attacks task 6), so this is the current ground normal.
+// The guard body's up, from brawlerGuard::vizPoseOf, the guard pose every visualization reads.
+// The guard's integrate poses the guard in the ground frame every tick
+// (og-ground-aligned-attacks task 6), so this is the current ground normal.
 inline glm::vec3 guardBodyUp(const dAttackGuardSimulation::State& guardState)
 {
-	const glm::mat4 guardTransform = glm::translate(glm::mat4(1.f), guardState.bodyState.position)
-	                                * glm::mat4_cast(guardState.bodyState.rotation);
-	return surfaceFrame::surfaceUpOf(guardTransform);
+	return brawlerGuard::vizPoseOf(guardState).up;
 }
 
 // The radial body's swing-frame up, R_ic * kUp: the same expression as the up= field of

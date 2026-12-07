@@ -266,14 +266,8 @@ public:
         , m_projectileHitOnFlinchReaction{ HitReactionKind::Knockback, 17.89f, 0.f }
         , m_attackSimulationStaticData(m_attackSequences, m_attackCircle)
         // 0.875 s × 8 m/s = 7 m travel distance (T26).
-        // 6th arg (T29; narrowed T31) = guardMiddleSectionHalfAngle 0.25 rad (≈14.3°) →
-        //   only a near-centre-line guard alignment blocks the projectile, matching the
-        //   radial sim's middle-section threshold (shieldAngle in dAttackRadialSimulation::wouldGuardBlock).
-        // 7th arg (T30) = innerCircleRadius — the brawler attack circle inner radius, so a
-        //   blocked projectile's marker lands on that circle (edge facing the shooter).
-        // 8th arg (T30) = indicatorPersistTicks 20 ≈ 0.333 s at 60 Hz (radial guard-hit feel).
-        , m_projectileStaticData(8.f, 0.875f, 0.4f, 0.6f, 0.5f, 0.25f,
-                                 m_attackCircle.getInnerRadius(), 20)
+        // 6th arg (T30) = indicatorPersistTicks 20 ≈ 0.333 s at 60 Hz (radial guard-hit feel).
+        , m_projectileStaticData(8.f, 0.875f, 0.4f, 0.6f, 0.5f, 20)
         // [movement-sim task 11] THE MOVEMENT SUB-SIM'S AUTHORED CONSTANTS, and the ONLY
         // place any of them is spelled. In particular this is the ONE walk-speed literal in
         // the tree (R-P1): 1 m/s, now the DEFAULT of `movementMaxWalkSpeed` above.

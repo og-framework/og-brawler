@@ -22,6 +22,9 @@ VERBATIM from og-brawler `feee368` (the commit the move was made against), marke
 `<!-- BrawlerProjectileSimulation.h lines A-B at feee368 -->`. Their "below" and "above" describe
 that file, not this one.
 
+**Re-homed by og-brawler-feature-separation task A5:** G-12, the predicate's zero-projection return, to
+`HoldGuard-guards.md` G-02, with the predicate ([§R](#r-retired-ids)).
+
 **Enforced by the compiler, so no entry here.** The pass cannot write the wire slot or move a
 body: it holds each shooter's `State` through a `const` pointer and the body adapter as a
 `const` reference, and neither `setBodyTransform` nor a slot field assignment compiles through
@@ -135,11 +138,14 @@ overwritten with a hit on the target, and
 ## G-06 — The projectile keeps its OWN block predicate; never `wouldGuardBlock`
 
 **Tag site:** `BrawlerProjectileHitDetection.h`, on
-`blocked = projectileGuardBlocks(guardTransform, slot.spawnDir, staticData.guardMiddleSectionHalfAngle);`.
+`blocked = brawlerGuard::respond(guardPose, brawlerGuard::Missile{ slot.spawnDir }) == brawlerGuard::GuardOutcome::Blocked;`
+(since og-brawler-feature-separation task A5; it called `projectileGuardBlocks` with the static data's half angle).
 
-**The prohibition.** ⛔ Do not substitute `dAttackRadialSimulation::wouldGuardBlock`, and do not
-change the half-angle argument. User ruling R2 = (i), 2026-09-24: the projectile's predicate
-moved verbatim (∴D-01). Unifying the two block rules is Backlog task 22, which carries its own
+**The prohibition.** ⛔ Do not substitute a `brawlerGuard::Swing` threat (the radial's predicate,
+`wouldGuardBlock`), and do not change the half angle the missile is judged against. User ruling R2 = (i),
+2026-09-24: the projectile's predicate moved verbatim (`HoldGuard-rationale.md` ∴D-01). ⚠ Since A5 the half angle is
+not typed at this site: `brawlerGuard::respond` passes `brawlerGuard::arcsOf().middle`, whose bits
+`GuardSeam.ArcAndRingBitsArePinned` pins. Unifying the two block rules is Backlog task 22, which carries its own
 gameplay change and its own PIE check.
 
 **What breaks if the edit is made.** Projectile blocks change outcome at the edges of the middle
@@ -150,7 +156,7 @@ poison (task 17): widening the angle to four times the middle section turns
 **The guard's-plane projection is the projectile's own too** (og-ground-aligned-attacks tasks 8 and
 20b). Since task 8 `projectileGuardBlocks` projects the incoming direction onto the guard's plane, and
 since task 20b (OQ17 (b)) it does so for every guard, a flat one included
-(`BrawlerProjectileHitDetection-rationale.md` §1); the clamp, `simTrig::acos` and half-angle test follow the
+(`HoldGuard-rationale.md` §5 since A5); the clamp, `simTrig::acos` and half-angle test follow the
 projection. This prohibition covers the projection too: it is not replaced by `wouldGuardBlock`, and the
 half-angle argument stays. Re-measured at task 20b with the same poison (four times the middle section):
 `BrawlerProjectile.DamageOnGuardSide` goes from a hit to a block, `REQUIRE( state.slots[0].endReason == 2u )`
@@ -238,26 +244,6 @@ own guard played no part. Measured by poison (task 20b, the root test removed):
 
 ---
 
-## G-12 — A zero projection is NOT blocked: keep the explicit return
-
-**Tag site:** `HoldGuard.h`, in `projectileGuardBlocks`, on
-`if (glm::dot(incoming, incoming) <= 0.f)` (`return false;`) after the projection.
-
-**The prohibition.** ⛔ Do not delete this return on the ground that the angle test says "not
-blocked" for a degenerate shot anyway. A shot along the guard's up projects to the zero vector, and
-`glm::normalize` of it is not a direction; what the clamp, `simTrig::acos` and the comparison then make of
-it is the compiler's floating-point model, not a rule.
-
-**What breaks if the edit is made.** Measured by poison (task 20b, the return deleted):
-`GroundAlignedProjectileBlock.AShotAlongAFlatGuardsUpIsAHitNotANaN` goes RED. Its
-`projectileGuardBlocks(guard, ±guardUp, pi)` returns `true` for both signs (`CHECK_FALSE( predicate )`
-fails, `predicateAtHalfAnglePi=1`): the degenerate shot came out blocked. With the shipped half angle
-(0.25 rad) the same shot still came out a hit in that build, so the outcome rested on the compiler.
-Since task 20b every guard runs the projection, so a vertical shot onto a flat guard reaches this
-return; before it only a tilted guard could, and task 8 measured the deletion inert there.
-
----
-
 ## §R — Retired ids
 
 ### G-03 — RETIRED by og-ground-aligned-attacks task 20b (2026-11-03)
@@ -300,3 +286,12 @@ blocked head-on by a facing guard on flat ground. The zero projection a flat gua
 **G-12**. The task-8 case is re-stated as
 `GroundAlignedProjectileBlock.FlatGuardBlocksInItsPlaneAndKeepsTodaysMarkerBits`: its 504 pitched shots
 now block (`blockedOnlyInThePlane`). ⛔ The number 9 is spent.
+
+### G-12 — RETIRED (og-brawler-feature-separation task A5, 2026-12-07): moved to `HoldGuard-guards.md` G-02
+
+**Was:** "A zero projection is NOT blocked: keep the explicit return", on `if (glm::dot(incoming, incoming) <= 0.f)` in
+`projectileGuardBlocks`.
+
+**Why retired.** Its statement left this header. og-brawler-feature-separation task A4 moved `projectileGuardBlocks` into
+`Guard/HoldGuard.h` verbatim, with the tag; task A5 put it in `brawlerGuard::hold` and moved this entry, verbatim after an
+R0 check, to `HoldGuard-guards.md` as G-02, and the tag there now names that doc. ⛔ The number 12 is spent.

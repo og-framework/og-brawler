@@ -159,9 +159,12 @@ with `surfaceFrame::tiltToSurface`.
 			// which is not an input to the pure predicate.
 ```
 
-`wouldGuardBlock` stays in `HoldGuard.h`, because the block-prediction visualisation
-includes that header and not this one. Its guard-transform argument is read through the body
-adapter by the hit's own body id, which is read (b) of §1:
+Since og-brawler-feature-separation task A5 the detector asks the guard seam (`GuardSeam.h`):
+`brawlerGuard::respond` with a `brawlerGuard::Swing` whose lane is `dAttackRadialSimulation::swingLaneOf` of the
+active sequence. `respond` runs the predicate, `brawlerGuard::hold::wouldGuardBlock` in `HoldGuard.h`, which the
+block-prediction visualisation reaches through the same seam. The guard pose is
+`brawlerGuard::poseOf(hit.bodyId, physics)`, the transform read through the body adapter by the hit's own body id,
+which is read (b) of §1:
 
 <!-- DAttackRadialSimulation.h lines 665-665 at b572456 -->
 ```

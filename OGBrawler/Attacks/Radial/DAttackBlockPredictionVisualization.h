@@ -9,7 +9,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include "glm/ext/scalar_constants.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Guard/HoldGuard.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
@@ -27,7 +27,7 @@ OGSIM_OPTIMIZE_OFF
 // the same hue as the WindUp/WindDown swing segment) from the attacker's circle
 // CENTER outward — always
 // drawn, even with no defenders in range — plus a shorter blue slice (colorId 2)
-// over the wedge base, drawn iff the sim's shared wouldGuardBlock predicate says
+// over the wedge base, drawn iff the sim's shared brawlerGuard::respond says
 // ANY defender in range would block the pending attack (binary signal — no
 // per-defender geometry; the Phase 1 blue attacker→defender line is retired).
 // The fade is a concentric arc taper: three nested translucent drawSegmentSolid
@@ -383,7 +383,7 @@ void visualize(const Input<PhysicsBodyReaderAdapterType, SpatialQueryAdapterType
 			continue;
 
 		// Behind-attacker filter — defenders behind the attacker (relative to aim direction)
-		// cannot be hit by the pending attack regardless of what the sim's wouldGuardBlock
+		// cannot be hit by the pending attack regardless of what the sim's brawlerGuard::respond
 		// says about their guard direction, so their guard state should NOT trigger the
 		// block indicator. Test: the ground-plane defender-from-attacker vector dotted with
 		// the ground-plane aim direction; negative → defender is behind → skip.
@@ -404,16 +404,16 @@ void visualize(const Input<PhysicsBodyReaderAdapterType, SpatialQueryAdapterType
 		// client, which steps on a worker, the game-thread shadow world restored from the newest saved
 		// step (the former Chaos configuration's GT-interpolated state, and an inline-stepping
 		// authority's step world, until og-session-runtime tasks 3-6 and 14).
-		const glm::mat4 guardTransform =
-			input.getPhysicsReader().getBodyTransform(queryReport[actorHit.guardHitIndex].bodyId);
+		const brawlerGuard::GuardPose guardPose =
+			brawlerGuard::poseOf(queryReport[actorHit.guardHitIndex].bodyId, input.getPhysicsReader());
 
 		// Shared predicate — identical implementation the sim's detector calls, so the viz
 		// cannot drift from the sim's actual block outcome.
-		const bool willBlock = dAttackRadialSimulation::wouldGuardBlock(
-			attackGeometry.predictedSequenceIdFromIdle,
+		const bool willBlock = brawlerGuard::respond(guardPose, brawlerGuard::Swing{
 			attackerRoot,
-			guardTransform,
-			queryReport[actorHit.guardHitIndex].objectPosition);
+			queryReport[actorHit.guardHitIndex].objectPosition,
+			dAttackRadialSimulation::swingLaneOf(attackGeometry.predictedSequenceIdFromIdle) })
+			== brawlerGuard::GuardOutcome::Blocked;
 
 		if (willBlock)
 		{

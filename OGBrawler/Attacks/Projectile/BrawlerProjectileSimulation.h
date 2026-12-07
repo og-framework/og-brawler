@@ -23,6 +23,7 @@
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/Attack/BrawlerBodyParking.h"
+#include "OGBrawler/Guard/HoldGuard.h"
 #include "OGBrawler/OGBrawlerLog.h"
 
 #include "OGSimulation/CompilerControl.h"
@@ -47,25 +48,17 @@ static constexpr float kParkHeight = brawlerBodyParking::kParkHeight;
 class StaticData
 {
 public:
-    // guardMiddleSectionHalfAngle is the 6th ctor parameter (T29; narrowed in T31). It
-    // is defaulted to 0.25 rad (≈14.3°) to match the radial sim's middle-section block
-    // threshold, so existing 5-arg construction sites and the projectile LLT fixtures
-    // continue to compile unchanged while still getting the intended middle-section cone.
     StaticData(float projectileSpeed,
                float maxLifetime,
                float colliderRadius,
                float spawnForwardOffset,
                float spawnHeightOffset,
-               float guardMiddleSectionHalfAngle = 0.25f,
-               float innerCircleRadius = 0.9f,
                uint32_t indicatorPersistTicks = 20)
         : projectileSpeed(projectileSpeed)
         , maxLifetime(maxLifetime)
         , colliderRadius(colliderRadius)
         , spawnForwardOffset(spawnForwardOffset)
         , spawnHeightOffset(spawnHeightOffset)
-        , guardMiddleSectionHalfAngle(guardMiddleSectionHalfAngle)
-        , innerCircleRadius(innerCircleRadius)
         , indicatorPersistTicks(indicatorPersistTicks)
     {}
 
@@ -76,21 +69,6 @@ public:
     float colliderRadius;
     float spawnForwardOffset;
     float spawnHeightOffset;
-
-    // T29/T31 — half-angle (radians) of the guard's MIDDLE block section.
-    // Matches the 'shieldAngle' middle-section threshold in dAttackRadialSimulation::wouldGuardBlock.
-    // Projectile direction within this half-angle of the target's guard forward = block;
-    // outside it (within the outer cone OR beyond) = damage hit. Gameplay tuning value
-    // (not TimeConfig-governed), so no R-P1 lint blacklist entry.
-    float guardMiddleSectionHalfAngle;
-
-    // T30 — radius (m) of the target character's inner attack circle. A blocked
-    // projectile's indicator is placed where the launch ray crosses this circle
-    // (the edge facing the shooter) rather than at the character root, so the block
-    // marker reads as "stopped at the guard". Duplicated explicitly here (set from
-    // the brawler attack circle inner radius in SimulatableBrawlerTypes.h) so the
-    // projectile sub-sim stays self-contained. Gameplay tuning — no R-P1 entry.
-    float innerCircleRadius;
 
     // T30 — how long (in sim ticks) a hit/block indicator persists in DerivedState
     // before integrate prunes it. 20 ≈ 0.333 s at 60 Hz (matches the radial guard-hit
@@ -554,7 +532,7 @@ void integrate(float dt,
                 // T30 — place the block marker on the inner circle where the launch ray
                 // enters it (the edge facing the shooter), not at the character root.
                 // Solve |O + t*D - C|^2 = r^2 in the guard's plane (O = spawnPos, D = spawnDir,
-                // C = charPos, r = innerCircleRadius). Pick the smaller positive root —
+                // C = charPos, r = brawlerGuard::ringRadiusOf()). Pick the smaller positive root —
                 // the entry point. Fallback to the struck shape's position if the ray misses.
                 // [og-ground-aligned-attacks task 8] The guard's plane is the one perpendicular
                 // to detected.guardUp: the three points are tilted into the guard's local frame
@@ -570,7 +548,7 @@ void integrate(float dt,
                 const glm::vec2 fromC = rayO - circC;
                 const float aQ = glm::dot(rayD, rayD);
                 const float bQ = 2.f * glm::dot(fromC, rayD);
-                const float cQ = glm::dot(fromC, fromC) - sd.innerCircleRadius * sd.innerCircleRadius;
+                const float cQ = glm::dot(fromC, fromC) - brawlerGuard::ringRadiusOf() * brawlerGuard::ringRadiusOf();
                 const float disc = bQ * bQ - 4.f * aQ * cQ;
                 if (aQ > 1e-8f && disc >= 0.f)
                 {
