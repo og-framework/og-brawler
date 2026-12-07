@@ -364,7 +364,7 @@ exactly that trace: one shot on tick 1, `Idle` on tick 19, sequence 4 from tick 
 
 **One definition of "holding back".** `wantsHeldProjectile` is `attackRight` held and
 `inputSequence::stickMatchesStep(moveDirectionWorld, aimDirection, kBackShortcutStep, epsilon)`.
-`kBackShortcutStep` (`GameMotions.h`) is the only step of motion 3 in `kGameMotions`, the matcher's
+`kBackShortcutStep` (`ProjectileMotions.h`) is the only step of motion 3 in `kGameMotions`, the matcher's
 back shortcut: within π/8 of dead-back, aim-relative. `inputSequence::stickMatchesStep` is the
 per-entry test `inputSequence::matchSequence` applies, extracted so both call one function. So the
 first shot (the matcher's edge) and every later one (the machine's hold) test the same cone. The

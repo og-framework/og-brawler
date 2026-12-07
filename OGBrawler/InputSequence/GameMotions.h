@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 #include "OGBrawler/InputSequence/InputSequence.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileMotions.h"
 #include <vector>
 
 // Static motion-command definitions used by buildPlayerInput.
@@ -23,45 +24,9 @@
 // firing WASD arc rotates with the mouse in those modes. Making the matcher's
 // reference movement-mode-aware is a follow-up.
 
-// The back-shortcut's one step (motion 3). Named because the attack machine's
-// held-projectile test (dAttackMachineSimulation::wantsHeldProjectile) reuses it,
-// so "holding back" has one definition.
-inline constexpr inputSequence::MotionStep kBackShortcutStep{ inputSequence::angle::Back, inputSequence::pi / 8.f, 8 };
-
 inline const std::vector<inputSequence::MotionCommand> kGameMotions =
 {
-    // Original — S -> S+A -> A + LMB (left-handed quarter arc)
-    {
-        // steps: oldest to newest
-        {
-            { inputSequence::angle::Back,     inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::DownBack, inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::Down,     inputSequence::pi / 8.f, 8 },
-        },
-        /* requiredButtonEdge    = */ 0b01,  // bit 0 = attackLeft
-        /* windowAfterFinalStep  = */ 6,
-        /* actionId              = */ inputSequence::kHadoukenActionId,
-    },
-
-    // Mirror motion — S -> S+D -> D + LMB (right-handed quarter arc)
-    {
-        {
-            { inputSequence::angle::Back,   inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::UpBack, inputSequence::pi / 8.f, 8 },
-            { inputSequence::angle::Up,     inputSequence::pi / 8.f, 8 },
-        },
-        /* requiredButtonEdge    = */ 0b01,  // attackLeft rising edge
-        /* windowAfterFinalStep  = */ 6,
-        /* actionId              = */ inputSequence::kHadoukenActionId,
-    },
-
-    // Back-shortcut — Hold S + tap RightAttack (single-step motion)
-    {
-        {
-            kBackShortcutStep,
-        },
-        /* requiredButtonEdge    = */ 0b10,  // attackRight rising edge
-        /* windowAfterFinalStep  = */ 6,
-        /* actionId              = */ inputSequence::kHadoukenActionId,
-    },
+    kHadoukenLeftHandedArc,
+    kHadoukenRightHandedArc,
+    kHadoukenBackShortcut,
 };

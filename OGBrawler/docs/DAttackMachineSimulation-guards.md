@@ -256,7 +256,7 @@ held trigger before it.
    rising edge with motion 3 of `kGameMotions`, whose only step is `kBackShortcutStep`. The machine
    fires every later projectile with its own cone. A stick between the two cones gives a projectile
    on the press and a classified swing on the hold, or the reverse. Changing the cone in
-   `GameMotions.h` changes both, which is the point.
+   `ProjectileMotions.h` changes both, which is the point.
 2. `g_moveStickDeadzone` is a per-process atomic, set from a console variable
    (`MovementSchemeCVar.cpp`). The server, each client and every resimulation run this function on
    the same wire input; with a tweakable in it, peers with different values decide differently, and

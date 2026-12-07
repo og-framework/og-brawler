@@ -62,7 +62,6 @@ struct MotionCommand
 };
 
 inline constexpr uint32_t kNoMatch             = 0;
-inline constexpr uint32_t kHadoukenActionId    = 1;
 inline constexpr uint32_t kHistoryWindowFrames = 30;
 
 // ---------------------------------------------------------------------------
