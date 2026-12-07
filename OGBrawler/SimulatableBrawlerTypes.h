@@ -14,6 +14,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attacks/Radial/RadialStaticData.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // Phase 2 / Task 15 (2026-06-24): projectile sub-sim RE-WIRED into the brawler
@@ -23,6 +24,7 @@
 // FSimulationStateSyncBuffer::kBufferBytes (deleted by og-input-latency task P5-9; og-sim's
 // CorrectionStateBuffer::kBufferBytes now) was bumped to 384 (T14) to fit the re-wired composite (~304 B).
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileStaticData.h"
 // [hit-resolution T2] Inbound-hit signal carried on the composite DerivedState. Off-wire
 // (no SerializableFields specialization), so including it here adds no bytes to the State
 // composite — see current_state.md §D1.
@@ -190,84 +192,13 @@ public:
         uint32_t movementStepPeriodTicks = 20u,
         float    movementStepSpeed       = 1.f,
         float    movementGravity         = -9.8f)
-        : m_attackCircle(6.f, 0.9f, 3.f, 0.7f, true, 1.f)
-        , m_attackSequences(
-            {
-                { // from idle to leftAttack
-                    {
-                        { 0.f, 4.f * PI / 8.f, DAttackRadialSequenceState::WindUp },
-                        { 0.3f, 2.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.4f, 1.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.5f, -1.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.6f, -3.f * PI / 8.f, DAttackRadialSequenceState::WindDown }
-                    }
-                    , 0.1f, simFrame::kTurnAxis
-                },
-                { // from idle to rightAttack
-                    {
-                        { 0.f, -4.f * PI / 8.f, DAttackRadialSequenceState::WindUp },
-                        { 0.3f, -2.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.4f, -1.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.5f, 1.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.6f, 3.f * PI / 8.f, DAttackRadialSequenceState::WindDown }
-                    }
-                    , 0.1f, simFrame::kTurnAxis
-                },
-                { // from leftAttack to leftAttack
-                    {
-                        { 0.f,   (-16.f * PI / 8.f) + (12.f * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.1f,  (-16.f * PI / 8.f) + (10.f * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.15f, (-16.f * PI / 8.f) + (8.f  * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.2f,  (-16.f * PI / 8.f) + (6.f  * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.25f, (-16.f * PI / 8.f) + (4.f  * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.3f,  (-16.f * PI / 8.f) + (2.f  * PI / 8.f), DAttackRadialSequenceState::Damaging },
-                        { 0.4f,  (-16.f * PI / 8.f) - (1.f  * PI / 8.f), DAttackRadialSequenceState::WindDown }
-                    }
-                    , 0.1f, simFrame::kTurnAxis
-                },
-                { // from rightAttack to rightAttack
-                    {
-                        { 0.f,   (16.f * PI / 8.f) - (12.f * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.1f,  (16.f * PI / 8.f) - (10.f * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.15f, (16.f * PI / 8.f) - (8.f  * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.2f,  (16.f * PI / 8.f) - (6.f  * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.25f, (16.f * PI / 8.f) - (4.f  * PI / 8.f), DAttackRadialSequenceState::WindUp },
-                        { 0.3f,  (16.f * PI / 8.f) - (2.f  * PI / 8.f), DAttackRadialSequenceState::Damaging },
-                        { 0.4f,  (2.f * PI) + (1.f * PI / 8.f),           DAttackRadialSequenceState::WindDown }
-                    }
-                    , 0.1f, simFrame::kTurnAxis
-                },
-                { // from idle to rightAttack (vertical)
-                    {
-                        { 0.0f,   8.f * PI / 8.f, DAttackRadialSequenceState::WindUp },
-                        { 0.3f,   2.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.4f,  -1.f * PI / 8.f, DAttackRadialSequenceState::Damaging },
-                        { 0.42f, -1.5f * PI / 8.f, DAttackRadialSequenceState::WindDown }
-                    }
-                    , 0.1f, simFrame::kVerticalTurnAxis
-                }
-            }
-        )
-        , m_hitReactions(
-            {
-                /*0 right           */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*1 left            */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*2 left -> left    */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*3 right -> right  */ { HitReactionKind::Knockback, 20.f, 0.f  },
-                /*4 forward/overhead*/ { HitReactionKind::Stun,         0.f,  0.72f }
-            }
-        )
-        , m_projectileHitReaction{ HitReactionKind::Stun, 0.f, 0.65f }
-        // [movement-sim task 88] A projectile that hits a target ALREADY in HitFlinch (either
-        // reaction kind — user ruling 2026-09-21) launches it instead of stunning it. HAND-AUTHORED:
-        // speed 17.89, the user's re-tune of task 88's 20 (the melee knockback's): 17.89^2 / (2 * 40)
-        // = 4 m, and the dwell resolves to max(0, 17.89 / launchDecel) = 0.44725 s. Selected in
-        // brawlerHitRouting::System branch 3; pinned absolutely in BrawlerHitRoutingTest.cpp.
-        , m_projectileHitOnFlinchReaction{ HitReactionKind::Knockback, 17.89f, 0.f }
+        : m_attackCircle(brawlerRadial::authoredCircle())
+        , m_attackSequences(brawlerRadial::authoredSequences())
+        , m_hitReactions(brawlerRadial::authoredReactions())
+        , m_projectileHitReaction{ brawlerProjectile::authoredHitReaction() }
+        , m_projectileHitOnFlinchReaction{ brawlerProjectile::authoredHitOnFlinchReaction() }
         , m_attackSimulationStaticData(m_attackSequences, m_attackCircle)
-        // 0.875 s × 8 m/s = 7 m travel distance (T26).
-        // 6th arg (T30) = indicatorPersistTicks 20 ≈ 0.333 s at 60 Hz (radial guard-hit feel).
-        , m_projectileStaticData(8.f, 0.875f, 0.4f, 0.6f, 0.5f, 20)
+        , m_projectileStaticData(brawlerProjectile::authoredStaticData())
         // [movement-sim task 11] THE MOVEMENT SUB-SIM'S AUTHORED CONSTANTS, and the ONLY
         // place any of them is spelled. In particular this is the ONE walk-speed literal in
         // the tree (R-P1): 1 m/s, now the DEFAULT of `movementMaxWalkSpeed` above.
