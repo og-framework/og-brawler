@@ -9,6 +9,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include "glm/ext/scalar_constants.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Guard/HoldGuard.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"

@@ -23,6 +23,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
+#include "OGBrawler/Guard/HoldGuard.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/CollisionCategoryConstants.h"

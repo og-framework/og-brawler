@@ -159,7 +159,7 @@ with `surfaceFrame::tiltToSurface`.
 			// which is not an input to the pure predicate.
 ```
 
-`wouldGuardBlock` stays in `DAttackRadialSimulation.h`, because the block-prediction visualisation
+`wouldGuardBlock` stays in `HoldGuard.h`, because the block-prediction visualisation
 includes that header and not this one. Its guard-transform argument is read through the body
 adapter by the hit's own body id, which is read (b) of §1:
 

@@ -240,7 +240,7 @@ own guard played no part. Measured by poison (task 20b, the root test removed):
 
 ## G-12 — A zero projection is NOT blocked: keep the explicit return
 
-**Tag site:** `BrawlerProjectileHitDetection.h`, in `projectileGuardBlocks`, on
+**Tag site:** `HoldGuard.h`, in `projectileGuardBlocks`, on
 `if (glm::dot(incoming, incoming) <= 0.f)` (`return false;`) after the projection.
 
 **The prohibition.** ⛔ Do not delete this return on the ground that the angle test says "not

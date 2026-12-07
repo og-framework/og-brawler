@@ -30,7 +30,7 @@ before this task: the `RuntimeBindings` alias and the `staticDataOf` member temp
 
 ## G-03 — `wouldGuardBlock`'s outer gate stays POSITIVE (`td < outerShieldAngle`)
 
-**Tag site:** `DAttackRadialSimulation.h`, on `if (td < outerShieldAngle)` in `wouldGuardBlock`.
+**Tag site:** `HoldGuard.h`, on `if (td < outerShieldAngle)` in `wouldGuardBlock`.
 
 **The fence, verbatim** <!-- pristine lines 373-374 -->:
 ```
