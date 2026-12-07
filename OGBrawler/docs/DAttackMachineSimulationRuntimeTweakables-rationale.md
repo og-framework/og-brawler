@@ -360,7 +360,7 @@ Origin: og-ground-aligned-attacks task 40 (a user request and the user's rulings
 **The problem.** In `AimRelativeSwapped` the right stick moves the brawler. A light pull back on it
 already counts as "holding back", so it reaches the back-stick attacks: the held projectile
 (`dAttackMachineSimulation::wantsHeldProjectile`, which tests `kBackShortcutStep` on the live input),
-the backpedal swing, and the back steps of the motion inputs in `kGameMotions`. The user wanted a light
+the backpedal swing, and the back steps of the motion inputs in `brawlerAttack::gameMotions()`. The user wanted a light
 back pull to stop the brawler instead, and a firm one to keep those attacks.
 
 **The default.** 0.45, held once as `kDefaultBackStopMaxMagnitude` beside the global. The global's

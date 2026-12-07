@@ -253,7 +253,7 @@ held trigger before it.
 
 **What breaks if the edit is made.**
 1. "Holding back" gets two definitions. The motion matcher fires the first projectile on the button's
-   rising edge with motion 3 of `kGameMotions`, whose only step is `kBackShortcutStep`. The machine
+   rising edge with motion 3 of `brawlerAttack::gameMotions()`, whose only step is `kBackShortcutStep`. The machine
    fires every later projectile with its own cone. A stick between the two cones gives a projectile
    on the press and a classified swing on the hold, or the reverse. Changing the cone in
    `ProjectileMotions.h` changes both, which is the point.

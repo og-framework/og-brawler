@@ -121,7 +121,7 @@ inline simulatableBrawler::PlayerInput buildPlayerInput(
 		leftAttack,
 		rightAttack,
 		settings.moveDeadzone,
-		kGameMotions);
+		brawlerAttack::gameMotions());
 
 	return simulatableBrawler::makeSimPlayerInput(
 		continuous, leftAttack, rightAttack, triggeredActionId,
