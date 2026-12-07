@@ -32,6 +32,25 @@ inline brawlerProjectileSimulation::StaticData authoredStaticData()
     return brawlerProjectileSimulation::StaticData(8.f, 0.875f, 0.4f, 0.6f, 0.5f, 20);
 }
 
+// [og-brawler-feature-separation A8] THE PROJECTILE ATTACK'S STATIC DATA, AS ONE SET: its two hit
+// reactions and the projectile simulation's static data, built by the factories above.
+// `simulatableBrawler::StaticData` holds one as `m_projectile`; its members of the same names are
+// references into it.
+class StaticDataSet
+{
+public:
+    StaticDataSet()
+        : m_projectileHitReaction{ authoredHitReaction() }
+        , m_projectileHitOnFlinchReaction{ authoredHitOnFlinchReaction() }
+        , m_projectileStaticData(authoredStaticData())
+    {}
+
+    HitReactionSpec m_projectileHitReaction;
+    // [movement-sim task 88] The projectile's reaction when the target is already in HitFlinch.
+    HitReactionSpec m_projectileHitOnFlinchReaction;
+    brawlerProjectileSimulation::StaticData m_projectileStaticData;
+};
+
 } // namespace brawlerProjectile
 
 OGSIM_OPTIMIZE_ON

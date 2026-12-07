@@ -169,7 +169,10 @@ class StaticData
 {
 public:
     // ⭐⭐ THE FIVE MOVEMENT PARAMETERS ARE PARAMETERS, AND THEY ARE DEFAULTED —
-    // [movement-sim task 16, 2026-09-08]. Every other constant below is still authored here.
+    // [movement-sim task 16, 2026-09-08]. The movement sub-sim's other constants are authored
+    // below; the ring-out's at their declarations in `brawlerRingout::StaticData`; the radial
+    // and projectile attacks' in `RadialStaticData.h` and `ProjectileStaticData.h`, owned here by
+    // `m_radial` and `m_projectile` [og-brawler-feature-separation A7, A8].
     //
     // ⛔ THE DEFAULTS ARE THE AUTHORED LITERALS, NOT A SECOND SET OF NUMBERS. Each one is the
     // exact value this constructor passed before task 16, so a default-constructed
@@ -192,13 +195,15 @@ public:
         uint32_t movementStepPeriodTicks = 20u,
         float    movementStepSpeed       = 1.f,
         float    movementGravity         = -9.8f)
-        : m_attackCircle(brawlerRadial::authoredCircle())
-        , m_attackSequences(brawlerRadial::authoredSequences())
-        , m_hitReactions(brawlerRadial::authoredReactions())
-        , m_projectileHitReaction{ brawlerProjectile::authoredHitReaction() }
-        , m_projectileHitOnFlinchReaction{ brawlerProjectile::authoredHitOnFlinchReaction() }
-        , m_attackSimulationStaticData(m_attackSequences, m_attackCircle)
-        , m_projectileStaticData(brawlerProjectile::authoredStaticData())
+        : m_radial()
+        , m_projectile()
+        , m_attackCircle(m_radial.m_attackCircle)
+        , m_attackSequences(m_radial.m_attackSequences)
+        , m_hitReactions(m_radial.m_hitReactions)
+        , m_projectileHitReaction(m_projectile.m_projectileHitReaction)
+        , m_projectileHitOnFlinchReaction(m_projectile.m_projectileHitOnFlinchReaction)
+        , m_attackSimulationStaticData(m_radial.m_attackSimulationStaticData)
+        , m_projectileStaticData(m_projectile.m_projectileStaticData)
         // [movement-sim task 11] THE MOVEMENT SUB-SIM'S AUTHORED CONSTANTS, and the ONLY
         // place any of them is spelled. In particular this is the ONE walk-speed literal in
         // the tree (R-P1): 1 m/s, now the DEFAULT of `movementMaxWalkSpeed` above.
@@ -293,17 +298,14 @@ public:
         // seeds `InitialConditions::spawnSlot`, which is per-character state, not authoring.
         , m_ringoutStaticData()
     {
-        OG_CHECK(m_hitReactions.size() == m_attackSequences.size(),
-            "simulatableBrawler::StaticData - m_hitReactions is INDEXED BY ATTACK SEQUENCE ID and "
-            "must carry exactly one row per entry of m_attackSequences. A sequence with no row is "
-            "an out-of-range read in brawlerHitRouting::System::preIntegrate; a row with no "
-            "sequence is a reaction nothing can ever deliver. The two lists are authored ADJACENT "
-            "above for this reason - add the swing and its reaction in the same edit.");
+        // [og-brawler-feature-separation A8] The reaction-count OG_CHECK that stood here is in
+        // `brawlerRadial::StaticDataSet`'s constructor, which `m_radial` runs first.
     }
 
-    // Non-copyable / non-movable, compiler-enforced. The sub-StaticData member
-    // (m_attackSimulationStaticData) holds references
-    // into this object's own sibling members (m_attackSequences / m_attackCircle);
+    // Non-copyable / non-movable, compiler-enforced. The reference members below are
+    // bound into this object's own m_radial and m_projectile, and m_radial's sub-StaticData
+    // (m_attackSimulationStaticData) holds references into m_radial's own sibling members
+    // (m_attackSequences / m_attackCircle) [og-brawler-feature-separation A8];
     // any copy or move would rebind those references to the source instance and
     // dangle once it is destroyed. This is the type-level guarantee behind the
     // "constructed in place once, never moved" ownership invariant documented at
@@ -313,15 +315,22 @@ public:
     StaticData& operator=(const StaticData&) = delete;
     StaticData& operator=(StaticData&&) = delete;
 
-    DAttackCircle m_attackCircle;
-    std::vector<DAttackRadialSequence> m_attackSequences;
-    std::vector<HitReactionSpec> m_hitReactions;
-    HitReactionSpec m_projectileHitReaction;
+    // [og-brawler-feature-separation A8] Each attack's static data, as one set. Declared FIRST:
+    // members are constructed in declaration order, and the reference members below bind into
+    // these two.
+    brawlerRadial::StaticDataSet m_radial;
+    brawlerProjectile::StaticDataSet m_projectile;
+    // [og-brawler-feature-separation A8] Today's names and types, kept as references into
+    // m_radial and m_projectile so every reader still compiles (Revision 3: they stay).
+    DAttackCircle& m_attackCircle;
+    std::vector<DAttackRadialSequence>& m_attackSequences;
+    std::vector<HitReactionSpec>& m_hitReactions;
+    HitReactionSpec& m_projectileHitReaction;
     // [movement-sim task 88] The projectile's reaction when the target is already in HitFlinch.
-    HitReactionSpec m_projectileHitOnFlinchReaction;
-    dAttackRadialSimulation::StaticData m_attackSimulationStaticData;
+    HitReactionSpec& m_projectileHitOnFlinchReaction;
+    dAttackRadialSimulation::StaticData& m_attackSimulationStaticData;
     dAttackGuardSimulation::StaticData m_guardSimulationStaticData;
-    brawlerProjectileSimulation::StaticData m_projectileStaticData;
+    brawlerProjectileSimulation::StaticData& m_projectileStaticData;
     brawlerMovementSimulation::StaticData m_movementStaticData;
     // [ringout task 2, 2026-09-13] See the constructor note above for why this is a member
     // rather than five more positional arguments into `m_movementStaticData`.
