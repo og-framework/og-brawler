@@ -28,7 +28,7 @@ line references to "below" and "above" describe that file, not this one.
 
 ## G-01 — The swing gate is the sequence PAIR that `integrate` left, and it returns BEFORE anything asserts
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on the `if (state.currenSequenceId == InvalidAttackSequenceId || initialConditions.activeAttackSequence == InvalidAttackSequenceId || state.currenSequenceId != initialConditions.activeAttackSequence || state.currenSequenceId >= staticData.getAttackSequences().size()) return;`
+**Tag site:** `RadialHitDetection.h`, on the `if (state.currenSequenceId == InvalidAttackSequenceId || initialConditions.activeAttackSequence == InvalidAttackSequenceId || state.currenSequenceId != initialConditions.activeAttackSequence || state.currenSequenceId >= staticData.getAttackSequences().size()) return;`
 that opens the slice-level `detectRadialHits` (one statement over four lines), and the `OG_CHECK(state.attackTimer > 0.f, …)` beneath it.
 
 **The prohibition.** Detection runs after the radial's `integrate` has returned (since task 20, in
@@ -118,7 +118,7 @@ of it. Pinned before `integrate` by
 
 ## G-02 — The projection onto the swing plane uses the SIGNED axial distance
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on `const float z = glm::dot(d, axis);` in `capsuleOverlapsAttackBand`
+**Tag site:** `RadialHitDetection.h`, on `const float z = glm::dot(d, axis);` in `capsuleOverlapsAttackBand`
 (since og-ground-aligned-attacks task 20; before it, on `const float signedDistanceAlongRotationAxis = glm::dot(...)` in
 `detectRadialHits`).
 
@@ -156,7 +156,7 @@ stayed in `detectRadialHits` feeds only the centre's on-plane direction, and is 
 
 ## G-03 — `glm::abs`, never unqualified `abs`, and the magnitude feeds the half-thickness gate only
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on `const float dZ = glm::max(glm::abs(z) - halfThickness, 0.f);` in
+**Tag site:** `RadialHitDetection.h`, on `const float dZ = glm::max(glm::abs(z) - halfThickness, 0.f);` in
 `capsuleOverlapsAttackBand` (since og-ground-aligned-attacks task 20; before it, on
 `const float lengthAlongRotationAxis = glm::abs(...)` in `detectRadialHits`).
 
@@ -204,7 +204,7 @@ point capsule (radius 1e-6 m, no segment), so their millimetre margins are uncha
 
 ## G-04 — The swing timer is the PRE-advance timer: `attackTimer - deltaSeconds`
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on `const float swingTimer = state.attackTimer - deltaSeconds;`.
+**Tag site:** `RadialHitDetection.h`, on `const float swingTimer = state.attackTimer - deltaSeconds;`.
 
 **The prohibition.** ⛔ Do not sample the sequence at `state.attackTimer`. `collisionCheck` ran
 inside `integrate` BEFORE `state.attackTimer = state.attackTimer + deltaSeconds`; the detector
@@ -229,7 +229,7 @@ the authored angular velocity. That was not surveyed across the shipped sequence
 
 ## G-05 — Sign the tangent with the AUTHORED angular velocity, never the captured one
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on `const float authoredAngularVelocity = activeAttackSequence.getAngularVelocity(swingTimer);`.
+**Tag site:** `RadialHitDetection.h`, on `const float authoredAngularVelocity = activeAttackSequence.getAngularVelocity(swingTimer);`.
 
 **The fence, verbatim:**
 
@@ -276,7 +276,7 @@ which since task 20 may lie inside the inner radius or beyond the outer one.
 
 ## G-06 — A hit on the rotation axis gets the ZERO tangent, never `normalize()`'s NaN
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on the `if (glm::dot(onPlane, onPlane) <= 0.f)` early return inside `swingTangentAt`.
+**Tag site:** `RadialHitDetection.h`, on the `if (glm::dot(onPlane, onPlane) <= 0.f)` early return inside `swingTangentAt`.
 
 **The fence, verbatim:**
 
@@ -306,7 +306,7 @@ from mattering. The note describes routing's code, so task 29 moved it, verbatim
 
 ## G-08 — The `break` after a guard block is preserved AS-IS
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on the `break;` that follows the guard-block push.
+**Tag site:** `RadialHitDetection.h`, on the `break;` that follows the guard-block push.
 
 **The prohibition.** ⛔ Do not delete it and do not turn it into a `continue`. A blocked swing
 stops evaluating EVERY remaining actor for that attacker on that tick, including actors the swing
@@ -413,7 +413,7 @@ cases re-homed onto the detector, a HardResync case added); see `BrawlerHitRouti
 
 ## G-13 — The detector clears its own per-tick outputs FIRST, before any return
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on the three clears (`hitsThisTick`,
+**Tag site:** `RadialHitDetection.h`, on the three clears (`hitsThisTick`,
 `guardBlockedThisTick`, `guardHits`) that open the slice-level `detectRadialHits`, above G-01.
 
 **The prohibition.** ⛔ Do not move these below G-01 or any other `return`, and do not delete them
@@ -474,7 +474,7 @@ position move; this is a weak pin.
 
 ## G-15 — The cap reads the SYNCED ledger, and the pass stops at three
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on `if (recordedTargets >= kMaxHitTargetsPerSwing) return;`
+**Tag site:** `RadialHitDetection.h`, on `if (recordedTargets >= kMaxHitTargetsPerSwing) return;`
 (og-netcode-v2-field-defects task 27).
 
 **The prohibition.** The swing's hit count is the number of non-`None` entries in the radial's
@@ -500,7 +500,7 @@ statement, not covered (clause B). It is held by the test and the `OG_CHECK`, no
 
 ## G-16 — Dedup is by the peer-stable `SimCharacterId`, and an unresolved root is not a character
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on
+**Tag site:** `RadialHitDetection.h`, on
 `if (targetId == SimCharacterId::None || isRecorded(targetId)) continue;` in the report loop.
 
 **The prohibition.** Skip a report hit whose root resolves to a target already in `hitTargets`, and
@@ -525,7 +525,7 @@ duplicate check would abort (derived, not run). Letting `None` through aborts on
 
 ## G-17 — `registerAttackHit` writes the per-tick signal ONLY
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on the `registerAttackHit` lambda (task 27; it replaces
+**Tag site:** `RadialHitDetection.h`, on the `registerAttackHit` lambda (task 27; it replaces
 retired G-07 at the same site).
 
 **The prohibition.** The lambda pushes to `hitsThisTick` and nothing else. ⛔ Do not add a write to
@@ -570,7 +570,7 @@ that the key fits in the 1-byte id.
 
 ## G-19 — The centre's on-plane direction is projected with the SIGNED axial distance too
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on `const float signedDistanceAlongRotationAxis = glm::dot(...)` in
+**Tag site:** `RadialHitDetection.h`, on `const float signedDistanceAlongRotationAxis = glm::dot(...)` in
 `detectRadialHits` (og-ground-aligned-attacks task 20; this was G-02's site until then).
 
 **The prohibition.** `hitDirectionOnRotationPlane` removes the centre's axial component with the
@@ -595,7 +595,7 @@ line cannot change their outcome. They pin G-02.
 
 ## G-20 — A centre with no on-plane direction is NOT a hit
 
-**Tag site:** `BrawlerHitDetectionSystem.h`, on `if (glm::dot(hitDirectionOnRotationPlane, hitDirectionOnRotationPlane) <= 0.f) continue;`
+**Tag site:** `RadialHitDetection.h`, on `if (glm::dot(hitDirectionOnRotationPlane, hitDirectionOnRotationPlane) <= 0.f) continue;`
 in `detectRadialHits`, after the band test and before `glm::normalize`.
 
 **The prohibition.** A report hit whose centre lies on the swing axis is skipped. ⛔ Do not remove the

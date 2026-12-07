@@ -139,7 +139,7 @@ the hit projects onto the rotation axis. It is derived scratch: `DAttackHit` has
 degenerate and falls back to its away-from-attacker rule, **so** this must never be a NaN". Routing
 is the only consumer, and its `normalisedXY` falls back whenever `lengthSq > 0.f` is false, which a
 NaN also makes false. As routing stands, a NaN would fall back too. "Never NaN" is still the
-contract, and it is enforced where the tangent is built: `BrawlerHitDetectionSystem.h`'s
+contract, and it is enforced where the tangent is built: `RadialHitDetection.h`'s
 `swingTangentAt`, under that file's guard G-06. It is not a consequence routing depends on, and no
 edit to this header can break it.
 
