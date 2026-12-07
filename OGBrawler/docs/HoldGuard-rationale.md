@@ -40,7 +40,7 @@ The include order decides it:
 * The swing predicate reads `arcsOf()` and takes a `SwingLane`, so both are declared ahead of the predicates here. The
   radial simulation includes this header for the lane type its lane map returns.
 * `raised` is a function template over the machine-state enum: `raised(machineState)` is `machineState ==
-  AttackMachineState::Idle`. `DAttackState` is defined in `DAttackMachineSimulation.h`, which includes the projectile
+  AttackMachineState::Idle`. `DAttackState` is defined in `DAttackMachineTypes.h`, which includes the projectile
   simulation, which includes this header, so this header cannot include the machine to name the enum. The guard
   simulation asks `brawlerGuard::raised(attackMachineSimulation.m_currentState)` where it compared with `DAttackState::Idle`;
   only `DAttackState::Idle` is raised (`GuardSeam.RaisedIsTheMachineIdle`, all four states).

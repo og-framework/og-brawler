@@ -29,229 +29,18 @@
 #include "OGSimulation/SurfaceFrame.h"
 #include "OGSimulation/SimTrig.h"
 #include "OGBrawler/OGBrawlerLog.h"
-
-// ∴D-03  docs/DAttackMachineSimulation-rationale.md
-static constexpr float kHadoukenCommitmentSeconds = 0.74167f;
-
-static constexpr float kHitFlinchDuration = 0.3f;
+#include "OGBrawler/Attack/DAttackMachineTypes.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileMachine.h"
+#include "OGBrawler/Attacks/Radial/RadialMachine.h"
 
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
 
-enum class DAttackState
-{
-	Attacking,
-	Idle,
-	GuardFlinch,
-	HitFlinch,
-};
-
-inline constexpr unsigned char kDAttackStateCount = 4u;
-
 class DAttackRadialSequence;
 
 namespace dAttackMachineSimulation
 {
-
-struct PlayerInputView
-{
-	glm::vec3 aimDirection{};
-	bool attackLeft = false;
-	bool attackRight = false;
-	glm::vec2 moveDirection{};
-	glm::vec3 moveDirectionWorld{};
-	uint32_t triggeredActionId = 0;
-
-	static PlayerInputView from(const simulatableBrawler::SyncedPlayerInput& in)
-	{
-		return PlayerInputView{
-			.aimDirection = in.aimDirection,
-			.attackLeft = in.attackLeft,
-			.attackRight = in.attackRight,
-			.moveDirection = in.moveStick,
-			.moveDirectionWorld = in.moveDirectionWorld,
-			.triggeredActionId = in.triggeredActionId };
-	}
-};
-
-inline bool wantsHeldProjectile(const PlayerInputView& playerInput)
-{
-	// ⛔G-08  docs/DAttackMachineSimulation-guards.md
-	return playerInput.attackRight
-		&& inputSequence::stickMatchesStep(playerInput.moveDirectionWorld, playerInput.aimDirection,
-			kBackShortcutStep, dAttackDirection::kMoveMagnitudeEpsilon);
-}
-
-inline bool wantsProjectile(const PlayerInputView& playerInput)
-{
-	return playerInput.triggeredActionId == inputSequence::kHadoukenActionId
-		|| wantsHeldProjectile(playerInput);
-}
-
-inline constexpr unsigned int kRightFollowUpSequenceId = 2u;
-inline constexpr unsigned int kLeftFollowUpSequenceId = 3u;
-
-constexpr unsigned int followUpSequenceFor(unsigned int activeSequence, unsigned int pressedSequence)
-{
-	if (pressedSequence == dAttackDirection::kRightSequenceId
-		&& (activeSequence == dAttackDirection::kRightSequenceId || activeSequence == kRightFollowUpSequenceId))
-		return kRightFollowUpSequenceId;
-	if (pressedSequence == dAttackDirection::kLeftSequenceId
-		&& (activeSequence == dAttackDirection::kLeftSequenceId || activeSequence == kLeftFollowUpSequenceId))
-		return kLeftFollowUpSequenceId;
-	return InvalidAttackSequenceId;
-}
-
-static_assert(followUpSequenceFor(dAttackDirection::kRightSequenceId, dAttackDirection::kRightSequenceId) == kRightFollowUpSequenceId
-	&& followUpSequenceFor(kRightFollowUpSequenceId, dAttackDirection::kRightSequenceId) == kRightFollowUpSequenceId
-	&& followUpSequenceFor(dAttackDirection::kLeftSequenceId, dAttackDirection::kLeftSequenceId) == kLeftFollowUpSequenceId
-	&& followUpSequenceFor(kLeftFollowUpSequenceId, dAttackDirection::kLeftSequenceId) == kLeftFollowUpSequenceId,
-	"followUpSequenceFor: a same-side press during the right swing (0) or its follow-up (2) queues 2, and during "
-	"the left swing (1) or its follow-up (3) queues 3, whichever button was pressed. Replaces the button-keyed "
-	"follow-up test in integrate3 (attackLeft with 0/2 -> 2, attackRight with 1/3 -> 3), removed by "
-	"og-attackstatetransition-cleanup task 2.");
-
-static_assert([] {
-	constexpr unsigned int ids[] = { 0u, 1u, 2u, 3u, 4u, InvalidAttackSequenceId, kHadoukenSequenceSentinel };
-	unsigned int followUps = 0u;
-	for (const unsigned int active : ids)
-		for (const unsigned int pressed : ids)
-			followUps += followUpSequenceFor(active, pressed) != InvalidAttackSequenceId ? 1u : 0u;
-	return followUps == 4u
-		&& followUpSequenceFor(kHadoukenSequenceSentinel, dAttackDirection::kLeftSequenceId) == InvalidAttackSequenceId
-		&& followUpSequenceFor(kHadoukenSequenceSentinel, dAttackDirection::kRightSequenceId) == InvalidAttackSequenceId
-		&& followUpSequenceFor(dAttackDirection::kForwardSequenceId, dAttackDirection::kForwardSequenceId) == InvalidAttackSequenceId;
-}(), "followUpSequenceFor has exactly four follow-up rows (right 0/2 -> 2, left 1/3 -> 3): the opposite side, the "
-	"forward swing (4), no swing and the Hadouken sentinel map to InvalidAttackSequenceId, so the first side swing "
-	"after a projectile is never a follow-up. Replaces the button-keyed follow-up test removed by "
-	"og-attackstatetransition-cleanup task 2.");
-
-inline unsigned int followUpPressSequence(const PlayerInputView& playerInput)
-{
-	if (!playerInput.attackLeft && !playerInput.attackRight)
-		return InvalidAttackSequenceId;
-	// ⛔G-09  docs/DAttackMachineSimulation-guards.md
-	return wantsProjectile(playerInput)
-		? InvalidAttackSequenceId
-		: dAttackDirection::classify(
-			playerInput.aimDirection,
-			glm::vec3(playerInput.moveDirectionWorld),
-			glm::vec2(playerInput.moveDirection));
-}
-
-template <typename PhysicsAdapterType>
-class IntegrationUtils
-{
-public:
-	IntegrationUtils(float deltaTime,
-		uint32_t currentTick,
-		const std::vector<DAttackRadialSequence>& attackSequences,
-		PhysicsAdapterType& physicsAdapter,
-		const brawlerProjectileSimulation::StaticData& projectileStaticData)
-		: deltaTime(deltaTime)
-		, m_currentTick(currentTick)
-		, attackSequences(attackSequences)
-		, m_physicsAdapter(physicsAdapter)
-		, m_projectileStaticData(projectileStaticData)
-	{}
-
-	float getDeltaTime() const { return deltaTime; }
-	uint32_t getCurrentTick() const { return m_currentTick; }
-	const std::vector<DAttackRadialSequence>& getAttackSequences() const { return attackSequences; }
-	PhysicsAdapterType& getPhysicsAdapter() const { return m_physicsAdapter; }
-	const brawlerProjectileSimulation::StaticData& getProjectileStaticData() const { return m_projectileStaticData; }
-
-private:
-	float deltaTime;
-	uint32_t m_currentTick;
-	const std::vector<DAttackRadialSequence>& attackSequences;
-	PhysicsAdapterType& m_physicsAdapter;
-	const brawlerProjectileSimulation::StaticData& m_projectileStaticData;
-};
-
-inline uint32_t swingTickCount(float duration, float dt)
-{
-	OG_CHECK(duration > 0.f && dt > 0.f,
-		"dAttackMachineSimulation::swingTickCount - a non-positive duration or step would not "
-		"terminate. `duration` comes from DAttackRadialSequence::getDuration() (authored data, "
-		"plus the appended zero-velocity point) and `dt` from the fixed sim step; a zero in "
-		"either is a construction error, not wire input.");
-
-	float t = 0.f;
-	uint32_t k = 0u;
-	while (t < duration)
-	{
-		// ⛔G-02  docs/DAttackMachineSimulation-guards.md
-		t = t + dt;
-		++k;
-	}
-	return k;
-}
-
-template <typename PhysicsAdapterType>
-using AllInput = SimulationAllInput<PlayerInputView, IntegrationUtils<PhysicsAdapterType>>;
-
-class State
-{
-public:
-	DAttackState m_currentState = DAttackState::Idle;
-	float m_timeInCurrentState = 0.f;
-	unsigned int m_activeAttackSequence = InvalidAttackSequenceId;
-	unsigned int m_queuedAttackSequence = InvalidAttackSequenceId;
-	HitReactionKind m_hitReaction = HitReactionKind::Stun;
-	float m_flinchDuration = kHitFlinchDuration;
-	uint32_t m_attackEndTick = 0u;
-};
-
-struct Dependencies {
-	using Owned = OwnedDeps<dAttackMachineSimulation::State>;
-	using External = ExternalDeps<
-		const dAttackRadialSimulation::State&,
-		dAttackRadialSimulation::InitialConditions&,
-		brawlerProjectileSimulation::InitialConditions&>;
-	using InputType = dAttackMachineSimulation::PlayerInputView;
-	Owned owned;
-	External external;
-};
-
-namespace {
-
-template <typename PhysicsAdapterType>
-void setRadialSimulationInitialConditions(float deltaTime,
-	const AllInput<PhysicsAdapterType>& input,
-	dAttackRadialSimulation::InitialConditions& attackIntialConditions,
-	State& state,
-	const brawlerGround::GroundSample& ground)
-{
-	attackIntialConditions.activeAttackSequence = state.m_activeAttackSequence;
-
-	const glm::vec3 aimDirection = glm::normalize(simFrame::flatten(
-		surfaceFrame::tiltFromSurface(ground.normal, input.getPlayerInput().aimDirection)));
-	constexpr glm::vec3 defaultForward = simFrame::kForward;
-	constexpr glm::vec3 aimFallbackAxis = simFrame::withHeight(glm::vec3(0.f), -1.f);
-	static_assert(simFrameDetail::sameBits(aimFallbackAxis, glm::vec3(0.f, -1.f, 0.f)),
-	    "aimFallbackAxis must stay (0,-1,0) with +0 zeros: it is the turn axis inside the near-pole band, fed to the toAngleAxis round trip whose axis is the radial's InitialConditions::initialAimRotationAxis, a wire field (-Y in the band, +Y exactly on the poles since og-ground-aligned-attacks task 14b). "
-	    "Not simFrame::kTurnAxis or kUp: they are +Y since og-sim-metres-yup task 26, and rotate(a, +Y) is rotate(-a, -Y), a mirrored swing pose and, inside the band, a sign-flipped stored axis. "
-	    "Not -simFrame::kUp or kUp * -1.f: their -0 zeros are other input bits to the round trip (a test-side copy at og-ground-aligned-attacks task 14b gave the same output for both; this assert keeps the input exact rather than relying on that). "
-	    "Was the chart-P simFrame::kTurnAxis.");
-	const float aimDot = glm::dot(aimDirection, defaultForward);
-	const float aimAngle = simTrig::acos(aimDot);
-	// ⛔G-03  docs/DAttackMachineSimulation-guards.md
-	const bool aimEqualsForward = glm::abs(glm::abs(aimDot) - 1.f) < 0.0001f;
-	const glm::vec3 aimRotationAxis = [&aimEqualsForward, &aimFallbackAxis, &defaultForward, &aimDirection]() {
-		if (aimEqualsForward)
-			return aimFallbackAxis;
-		else
-			return glm::normalize(glm::cross(defaultForward, aimDirection));
-	}();
-
-	const surfaceFrame::AngleAxis swingFrame = surfaceFrame::toAngleAxis(surfaceFrame::tiltMatrix(ground.normal)
-		* glm::mat3(simTrig::rotate(glm::mat4(1.f), aimAngle, aimRotationAxis)));
-	attackIntialConditions.initialAimAngle = swingFrame.angle;
-	attackIntialConditions.initialAimRotationAxis = swingFrame.axis;
-}
-}
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #pragma warning(push)
@@ -294,65 +83,6 @@ static_assert([] {
 	}
 	return true;
 }(), "a dAttackStateName exceeds ogblog::kMaxStringArgBytes; the OGBLOG_G clip check no longer bounds the [Machine.*] lines that print it");
-
-template <typename PhysicsAdapterType>
-void launchHadouken(float deltaTime,
-	const AllInput<PhysicsAdapterType>& input,
-	Dependencies& deps,
-	const simulatableBrawler::CharacterBindings& characterBindings,
-	dAttackRadialSimulation::InitialConditions& attackIntialConditions,
-	State& state,
-	const brawlerGround::GroundSample& ground)
-{
-	const PlayerInputView& playerInput = input.getPlayerInput();
-	const DAttackState fromState = state.m_currentState;
-
-	brawlerProjectileSimulation::InitialConditions& projectileIC =
-		deps.external.edit<brawlerProjectileSimulation::InitialConditions>();
-	const brawlerProjectileSimulation::StaticData& projSD =
-		input.getIntegrationUtils().getProjectileStaticData();
-	const glm::vec3 parentPosition = glm::vec3(
-		brawlerMovement::rootTransformOf(characterBindings, input.getIntegrationUtils().getPhysicsAdapter())[3]);
-
-	constexpr glm::vec3 aimFallback = simFrame::kForward;
-	const glm::vec3 aimXYraw = simFrame::flatten(surfaceFrame::tiltFromSurface(ground.normal, playerInput.aimDirection));
-	const glm::vec3 aimXY = (glm::length(aimXYraw) < 0.0001f)
-		? aimFallback
-		: glm::normalize(aimXYraw);
-	const glm::vec3 launchDir = surfaceFrame::tiltToSurface(ground.normal, aimXY);
-
-	projectileIC.spawnRequestPending = 1;
-	projectileIC.spawnPos = parentPosition
-		+ launchDir * projSD.spawnForwardOffset
-		+ surfaceFrame::tiltToSurface(ground.normal, simFrame::withHeight(glm::vec3(0.f), projSD.spawnHeightOffset));
-	projectileIC.spawnDir = launchDir;
-
-	state.m_activeAttackSequence = kHadoukenSequenceSentinel;
-	attackIntialConditions.activeAttackSequence = kHadoukenSequenceSentinel;
-	state.m_currentState = DAttackState::Attacking;
-	state.m_timeInCurrentState = 0.f;
-
-	const uint32_t currentTick = input.getIntegrationUtils().getCurrentTick();
-	// ∴D-01  docs/DAttackMachineSimulation-rationale.md
-	state.m_attackEndTick =
-		currentTick + swingTickCount(kHadoukenCommitmentSeconds, deltaTime);
-	OG_CHECK(state.m_attackEndTick > currentTick,
-		"dAttackMachineSimulation::launchHadouken - the Hadouken commitment must be at "
-		"least one tick long; swingTickCount returns at least 1 for any positive "
-		"duration, so this can only fire if kHadoukenCommitmentSeconds went "
-		"non-positive.");
-
-	if (fromState == DAttackState::Attacking)
-	{
-		OGBLOG_G("[Machine.transition] Attacking -> Attacking (Hadouken repeat, projectile spawn "
-			"requested) endTick=%u", state.m_attackEndTick);
-	}
-	else
-	{
-		OGBLOG_G("[Machine.transition] Idle -> Attacking (Hadouken, projectile spawn "
-			"requested) endTick=%u", state.m_attackEndTick);
-	}
-}
 
 template <typename PhysicsAdapterType>
 void integrate3(float deltaTime,
@@ -398,35 +128,7 @@ void integrate3(float deltaTime,
 			break;
 		}
 
-		if(playerInput.attackLeft || playerInput.attackRight)
-		{
-			// ⛔G-05  docs/DAttackMachineSimulation-guards.md
-			state.m_activeAttackSequence = dAttackDirection::classify(
-				playerInput.aimDirection,
-				glm::vec3(playerInput.moveDirectionWorld),
-				glm::vec2(playerInput.moveDirection));
-
-			if (state.m_activeAttackSequence != InvalidAttackSequenceId)
-			{
-				const uint32_t currentTick = input.getIntegrationUtils().getCurrentTick();
-				// ∴D-02  docs/DAttackMachineSimulation-rationale.md
-				state.m_attackEndTick = currentTick + swingTickCount(
-					input.getIntegrationUtils()
-						.getAttackSequences()[state.m_activeAttackSequence].getDuration(),
-					deltaTime) + 1u;
-				OG_CHECK(state.m_attackEndTick > currentTick,
-					"dAttackMachineSimulation::integrate3 - the attack end tick must be in the "
-					"future on the tick it is written (swingTickCount returns at least 1 for any "
-					"positive duration). A value at or before the current tick reaches the movement "
-					"sub-sim as a stopped slide.");
-				OGBLOG_G("[Machine.transition] Idle -> Attacking seq=%u endTick=%u",
-					state.m_activeAttackSequence, state.m_attackEndTick);
-				state.m_currentState = DAttackState::Attacking; state.m_timeInCurrentState = 0.f;
-
-				setRadialSimulationInitialConditions(deltaTime, input, attackIntialConditions, state, ground);
-			}
-
-		}
+		startSwing(deltaTime, input, attackIntialConditions, state, ground);
 
 		break;
 	}
@@ -441,39 +143,9 @@ void integrate3(float deltaTime,
 			attackIntialConditions.activeAttackSequence = InvalidAttackSequenceId;
 		}
 
-		// ⛔G-10  docs/DAttackMachineSimulation-guards.md
-		if (isRealAttackSequence(state.m_activeAttackSequence) && playerInput.attackLeft && playerInput.attackRight)
-		{
-			if (attackState.attackTimer < 0.1)
-			{
-				// ⛔G-06  docs/DAttackMachineSimulation-guards.md
+		handleDualPress(deltaTime, input, attackIntialConditions, state, attackState, ground);
 
-				OGBLOG_G("[Machine.Attacking] dualtap restart seq=4 (timer<0.1) endTick=%u (unchanged)",
-					state.m_attackEndTick);
-				state.m_queuedAttackSequence = InvalidAttackSequenceId;
-				state.m_activeAttackSequence = 4;
-
-				setRadialSimulationInitialConditions(deltaTime, input, attackIntialConditions, state, ground);
-			}
-			else if (attackState.attackTimer > 0.3)
-			{
-				OGBLOG_G("[Machine.Attacking] queue seq=4 (dual,timer>0.3)");
-				state.m_queuedAttackSequence = 4;
-			}
-		}
-
-		if (attackState.attackTimer > 0.3 && state.m_queuedAttackSequence == InvalidAttackSequenceId)
-		{
-			const unsigned int followUp = followUpSequenceFor(
-				attackIntialConditions.activeAttackSequence, followUpPressSequence(playerInput));
-			if (followUp != InvalidAttackSequenceId)
-			{
-				OGBLOG_G("[Machine.Attacking] queue seq=%u (L=%d R=%d,timer>0.3,ic=%u)", followUp,
-					playerInput.attackLeft ? 1 : 0, playerInput.attackRight ? 1 : 0,
-					attackIntialConditions.activeAttackSequence);
-				state.m_queuedAttackSequence = followUp;
-			}
-		}
+		queueFollowUp(input, attackIntialConditions, state, attackState);
 
 		const bool hadoukenActive = state.m_activeAttackSequence == kHadoukenSequenceSentinel;
 		const bool inHadoukenCommitment =
@@ -488,22 +160,7 @@ void integrate3(float deltaTime,
 		{
 			if (state.m_queuedAttackSequence != InvalidAttackSequenceId)
 			{
-				state.m_activeAttackSequence = state.m_queuedAttackSequence;
-				state.m_queuedAttackSequence = InvalidAttackSequenceId;
-				const uint32_t currentTick = input.getIntegrationUtils().getCurrentTick();
-				// ⛔G-07  docs/DAttackMachineSimulation-guards.md
-				state.m_attackEndTick = currentTick + swingTickCount(
-					input.getIntegrationUtils()
-						.getAttackSequences()[state.m_activeAttackSequence].getDuration(),
-					deltaTime) + 1u;
-				OG_CHECK(state.m_attackEndTick > currentTick,
-					"dAttackMachineSimulation::integrate3 - the chained attack's end tick must be "
-					"in the future on the tick it is written, for the same reason the Idle entry's "
-					"must.");
-				OGBLOG_G("[Machine.transition] Attacking -> Attacking (queued seq=%u) endTick=%u",
-					state.m_activeAttackSequence, state.m_attackEndTick);
-
-				setRadialSimulationInitialConditions(deltaTime, input, attackIntialConditions, state, ground);
+				chainQueuedSwing(deltaTime, input, attackIntialConditions, state, ground);
 			}
 			else
 			{

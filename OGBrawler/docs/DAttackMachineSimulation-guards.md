@@ -34,7 +34,7 @@ the prohibitions the compiler already holds, are listed in [§C, the census](#c-
 
 ## G-02 — `swingTickCount` repeats the radial's float additions; never `ceil(duration / dt)`, never `k * dt`
 
-**Tag site:** `DAttackMachineSimulation.h`, `dAttackMachineSimulation::swingTickCount`, on
+**Tag site:** `DAttackMachineTypes.h`, `dAttackMachineSimulation::swingTickCount`, on
 `t = t + dt;` inside the loop.
 
 <!-- header lines 149-159 -->
@@ -87,7 +87,7 @@ multiplication substitutes it.
 
 ## G-03 — `glm::abs`, never unqualified `abs`, in the near-pole test
 
-**Tag site:** `DAttackMachineSimulation.h`, `setRadialSimulationInitialConditions`, on
+**Tag site:** `RadialMachine.h`, `setRadialSimulationInitialConditions`, on
 `const bool aimEqualsForward = glm::abs(glm::abs(aimDot) - 1.f) < 0.0001f;`.
 
 <!-- header lines 235-244 -->
@@ -126,7 +126,7 @@ the axis itself did not change, and a `static_assert` after `aimFallbackAxis` pi
 
 ## G-05 — One forward/side decision, shared with the indicator: `dAttackDirection::classify`
 
-**Tag site:** `DAttackMachineSimulation.h`, `integrate3`, `Idle` case, on
+**Tag site:** `RadialMachine.h`, `startSwing` (called from `integrate3`'s `Idle` case), on
 `state.m_activeAttackSequence = dAttackDirection::classify(`.
 
 <!-- header lines 697-700 -->
@@ -161,7 +161,7 @@ test file alone.
 
 ## G-06 — The dual-tap branch writes no end tick
 
-**Tag site:** `DAttackMachineSimulation.h`, `integrate3`, `Attacking` case, the
+**Tag site:** `RadialMachine.h`, `handleDualPress` (called from `integrate3`'s `Attacking` case), the
 `attackState.attackTimer < 0.1` branch of the dual-press test. It is an **absence tag**: the line under
 it is blank, and that is where the forbidden write would go.
 
@@ -208,7 +208,7 @@ not cover that path. The owner is brawler-movement-simulation Backlog task 85; s
 
 ## G-07 — The chain MUST rewrite the end tick
 
-**Tag site:** `DAttackMachineSimulation.h`, `integrate3`, `Attacking` case, the queued-chain branch,
+**Tag site:** `RadialMachine.h`, `chainQueuedSwing` (`integrate3`'s `Attacking` case, the queued-chain branch),
 on `state.m_attackEndTick = currentTick + swingTickCount(`.
 
 <!-- header lines 808-812 -->
@@ -239,7 +239,7 @@ rationale, §8.2.
 
 ## G-08 — "Holding back" is the matcher's step and the classifier's epsilon, never a local cone or a client tweakable
 
-**Tag site:** `DAttackMachineSimulation.h`, `dAttackMachineSimulation::wantsHeldProjectile`, on its
+**Tag site:** `ProjectileMachine.h`, `dAttackMachineSimulation::wantsHeldProjectile`, on its
 `return` statement (three lines; both tokens below are on its continuation line).
 
 Added by og-attackstatetransition-cleanup task 1 (2026-10-03). It replaces no comment; there was no
@@ -280,7 +280,7 @@ back pull to the zero stick). This predicate does not read it.
 
 ## G-09 — A follow-up press's side is the classifier's, never the button's, and a projectile input is no press
 
-**Tag site:** `DAttackMachineSimulation.h`, `dAttackMachineSimulation::followUpPressSequence`, on its
+**Tag site:** `RadialMachine.h`, `dAttackMachineSimulation::followUpPressSequence`, on its
 `return` statement (five lines: the `wantsProjectile` test and the `dAttackDirection::classify` call
 are both on it).
 
@@ -323,7 +323,7 @@ token on it.
 
 ## G-10 — The dual press acts on a real swing only, never under the projectile sentinel
 
-**Tag site:** `DAttackMachineSimulation.h`, `integrate3`, `Attacking` case, on
+**Tag site:** `RadialMachine.h`, `handleDualPress` (called from `integrate3`'s `Attacking` case), on
 `if (isRealAttackSequence(state.m_activeAttackSequence) && playerInput.attackLeft && playerInput.attackRight)`.
 
 Added by og-attackstatetransition-cleanup task 2 (2026-10-03). It replaces no comment.

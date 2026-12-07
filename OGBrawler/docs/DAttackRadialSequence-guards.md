@@ -48,7 +48,7 @@ the last **authored** keyframe time (the table's end, one point before `m_attack
 much the name suggests it.
 
 **What breaks if the edit is made.** Every caller is sized by the appended end. The machine's two
-end-tick writes (`swingTickCount(… .getDuration(), deltaTime)` in `DAttackMachineSimulation.h`) and the
+end-tick writes (`swingTickCount(… .getDuration(), deltaTime)` in `RadialMachine.h`) and the
 radial's active window (`state.attackTimer < activeAttackSequence.getDuration()` in
 `DAttackRadialSimulation.h`) would all end every swing 0.1 s early, before the weapon has come back to
 rest, and the machine's `Attacking` window and the radial's swing would shrink together. A caller that
