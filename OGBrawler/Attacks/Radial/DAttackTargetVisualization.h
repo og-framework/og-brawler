@@ -6,10 +6,10 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "glm/ext/scalar_constants.hpp"
-#include "DAttackRadialSimulation.h"
-#include "DAttackMachineSimulation.h"
-#include "DAttackCircle.h"
-#include "DAttackVisualizationUtils.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackCircle.h"
+#include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGSimulation/SpatialQueryAdapter.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/QueryGeometry.h"

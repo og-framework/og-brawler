@@ -1,7 +1,7 @@
 #pragma once
 // SPDX-License-Identifier: BUSL-1.1
 
-#include "BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGSimulation/SimulationFrame.h"
 
 #include "glm/vec3.hpp"

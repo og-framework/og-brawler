@@ -8,14 +8,14 @@
 #include <glm/gtc/quaternion.hpp>
 #include "glm/gtc/matrix_transform.hpp"
 #include "glm/mat3x3.hpp"
-#include "DAttackRadialSequence.h"
-#include "DAttackRadialSimulation.h"
-#include "OGBrawler/DAttackSequenceId.h"
-#include "OGBrawler/HitReaction.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
-#include "OGBrawler/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
@@ -27,7 +27,7 @@
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulation/SurfaceFrame.h"
 #include "OGSimulation/SimTrig.h"
-#include "OGBrawlerLog.h"
+#include "OGBrawler/OGBrawlerLog.h"
 
 // ∴D-03  docs/DAttackMachineSimulation-rationale.md
 static constexpr float kHadoukenCommitmentSeconds = 0.74167f;

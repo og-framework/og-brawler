@@ -221,7 +221,7 @@ Sim-state **type** headers (`DAttackMachineSimulation.h`,
 ### 4.1 The transitive reach through the composition root — RULED
 
 `OGBrawlerUEHUD.cpp` includes `OGBrawlerSimulationManager.h`, and that header includes
-`OGBrawler/BrawlerHitRoutingSystem.h` to name the fourth-peer system the manager owns.
+`OGBrawler/Attack/BrawlerHitRoutingSystem.h` to name the fourth-peer system the manager owns.
 So the HUD does compile against a hitbox-resolution header, transitively. Raised
 during review of the input-history panel, judged acceptable there, and **confirmed**
 here so it is not re-litigated:

@@ -42,7 +42,7 @@
 
 #include "OGBrawler/BrawlerInputHistoryVisualization.h"
 #include "OGBrawler/BrawlerInputHistoryVisualizationDelay.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/Network/RelayReadProbe.h"
 #include "OGSimulation/Network/RemoteInputCache.h"
 #include "OGSimulation/PCTimeManagement/ClientPredictionClock.h"

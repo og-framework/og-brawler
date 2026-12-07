@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // docs/DAttackRadialSequence-rationale.md · docs/DAttackRadialSequence-guards.md
-#include "DAttackRadialSequence.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/DMathUtil.h"
 #include <algorithm>

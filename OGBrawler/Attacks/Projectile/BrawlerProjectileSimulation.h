@@ -23,7 +23,7 @@
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/Attack/BrawlerBodyParking.h"
-#include "OGBrawlerLog.h"
+#include "OGBrawler/OGBrawlerLog.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF

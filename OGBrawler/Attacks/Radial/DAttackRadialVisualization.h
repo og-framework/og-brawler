@@ -5,11 +5,11 @@
 #include "glm/vec3.hpp"
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include "DAttackRadialSimulation.h"
-#include "OGBrawler/DAttackSequenceId.h"
-#include "DAttackCircle.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGSimulation/DMathUtil.h"
-#include "DAttackVisualizationUtils.h"
+#include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF

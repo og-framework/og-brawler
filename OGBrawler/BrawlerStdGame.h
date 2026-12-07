@@ -14,7 +14,7 @@
 #include "OGSimulation/CompilerControl.h"
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimulationFrame.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/BrawlerRoster.h"
 #include "OGBrawler/BrawlerStdTraits.h"

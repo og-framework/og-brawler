@@ -5,6 +5,9 @@
 
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <thread>
 #include <sstream>

@@ -26,11 +26,11 @@
 #include "OGSimulation/SimTrig.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawlerLog.h"
+#include "OGBrawler/OGBrawlerLog.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF

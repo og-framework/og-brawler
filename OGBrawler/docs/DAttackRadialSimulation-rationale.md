@@ -35,7 +35,7 @@ writes under the convention: tags plus doc entries, no prose in the header.
 ## 1. Includes and the attack-sequence id domain
 
 `InvalidAttackSequenceId`, `kHadoukenSequenceSentinel` and `isRealAttackSequence` live in
-`OGBrawler/DAttackSequenceId.h` (task 36). They are a value domain owned by neither sub-sim: the
+`OGBrawler/Attack/DAttackSequenceId.h` (task 36). They are a value domain owned by neither sub-sim: the
 machine writes the ids, the radial consumes them and the visualizations gate on them.
 
 `glm/common.hpp` came in for the task-32 `glm::abs` site. That site moved to

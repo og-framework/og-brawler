@@ -7,8 +7,8 @@
 #include <limits>
 #include "glm/vec3.hpp"
 #include <glm/gtc/quaternion.hpp>
-#include "DAttackRadialSequence.h"
-#include "DAttackMachineSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SimulationDependencies.h"

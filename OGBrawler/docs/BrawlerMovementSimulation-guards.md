@@ -464,7 +464,7 @@ two whole predicates, each spelling the state test out again, rather than as one
 local: a local can be read without the test that produced it, and a predicate cannot.
 
 ⚠ **It does not convert to a `static_assert`.** The claim is about what a runtime byte MEANS in
-a state the compiler cannot see. What the compiler does pin, in `OGBrawler/HitReaction.h`, is the
+a state the compiler cannot see. What the compiler does pin, in `OGBrawler/Attack/HitReaction.h`, is the
 half that is expressible: `Stun == 0`, so a default-constructed `State` — which is exactly what
 `injectCorrectionState` reads a correction into — reads as the pre-task-27 behaviour.
 

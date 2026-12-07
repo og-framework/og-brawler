@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 #include <algorithm>   // std::max
-#include "BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF

@@ -16,7 +16,7 @@
 #include "OGSimulation/SystemsExecutor.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGSimulation/OGAssert.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawlerLog.h"

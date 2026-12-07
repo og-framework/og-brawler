@@ -62,7 +62,7 @@ movement → machine. Until og-syncedInput-rework task 3 movement also read this
 > — matching the bindings-as-integrate-param pattern radial/guard/projectile already use.
 
 **The include ban is held by the compiler (measured by task 18).** Re-adding
-`#include "OGBrawler/BrawlerMovementSimulation.h"` to this header fails with `C2653`
+`#include "OGBrawler/Movement/BrawlerMovementSimulation.h"` to this header fails with `C2653`
 (`'dAttackMachineSimulation': is not a class or namespace name`, then a cascade of `C2039`) in every
 translation unit that reaches this header before the movement header. That includes one that
 includes `SimulatableBrawler.h`, the production entry point. The movement header then compiles
@@ -80,7 +80,7 @@ a plain by-reference parameter:
 > no include cycle.
 
 **R0.** `BrawlerInboundHit.h` is not "zero-dependency". It includes `glm/vec2.hpp` and
-`OGBrawler/HitReaction.h`, which includes only `<cstdint>`. What is true is that nothing it includes
+`OGBrawler/Attack/HitReaction.h`, which includes only `<cstdint>`. What is true is that nothing it includes
 reaches this header, so there is no cycle. The reason it is a parameter and not an `ExternalDeps`
 entry is a compile error. Measured by task 18: adding it to `Dependencies::External` fails with
 `C2338` "UNOWNED EXTERNAL REF", because `ExternalDeps` resolves out of the serialized `State`

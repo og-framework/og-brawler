@@ -16,7 +16,7 @@
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationFieldDescriptors.h"
 #include "OGSimulation/SimulationFrame.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawlerLog.h"
 

@@ -9,7 +9,7 @@
 #include "OGSimulation/BodyId.h"
 #include "OGSimulation/CompilerControl.h"
 #include "OGBrawler/SimulatableBrawler.h"
-#include "OGBrawler/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 

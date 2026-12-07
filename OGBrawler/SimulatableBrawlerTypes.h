@@ -11,23 +11,23 @@
 #include <vector>
 #include "glm/vec3.hpp"
 #include "OGSimulation/SimulationFrame.h"
-#include "DAttackRadialSequence.h"
-#include "OGBrawler/DAttackCircle.h"
-#include "OGBrawler/DAttackRadialSimulation.h"
-#include "OGBrawler/DAttackGuardSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Attacks/Radial/DAttackCircle.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Guard/DAttackGuardSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // Phase 2 / Task 15 (2026-06-24): projectile sub-sim RE-WIRED into the brawler
 // composite. The transport changes it was blocked on (og-netcode-v1-impl Stage 1/2,
 // 60 Hz + split watermark-trimmed buffers) landed 2026-06-22, and the T13 closed-form
 // projectile State redesign shrank the per-character wire footprint (115 B vs 196 B).
 // FSimulationStateSyncBuffer::kBufferBytes (deleted by og-input-latency task P5-9; og-sim's
 // CorrectionStateBuffer::kBufferBytes now) was bumped to 384 (T14) to fit the re-wired composite (~304 B).
-#include "OGBrawler/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 // [hit-resolution T2] Inbound-hit signal carried on the composite DerivedState. Off-wire
 // (no SerializableFields specialization), so including it here adds no bytes to the State
 // composite — see current_state.md §D1.
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/HitReaction.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitReaction.h"
 // [Task 35, re-pointed at movement-sim task 62] THE MOVEMENT SUB-SIM HEADER. Task 35 added this
 // include for `CharacterBindings`; since movement-sim task 11 it has been LOAD-BEARING for a
 // different reason — the composite owns `m_movementStaticData` and the movement
@@ -43,7 +43,7 @@
 // task actually lives.
 // ⚠ [movement-sim task 64] The namespace read `brawlerMovementSimulation` until task 64 put it
 // back to `simulatableBrawler`. Neither the include nor the transitive visibility changed.
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 // [ringout task 2, 2026-09-13] THE RING-OUT SUB-SIM. Load-bearing for the same reason the
 // movement include is: the composite owns the ring-out State/InitialConditions/DerivedState
 // slices below and its `Dependencies` entry in `ExecutionOrder`. Ring-out itself includes the

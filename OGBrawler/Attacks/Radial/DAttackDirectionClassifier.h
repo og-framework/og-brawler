@@ -44,7 +44,7 @@
 #include "glm/exponential.hpp"
 #include "glm/ext/scalar_constants.hpp"
 
-#include "OGBrawler/DAttackSequenceId.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulation/SimTrig.h"
 

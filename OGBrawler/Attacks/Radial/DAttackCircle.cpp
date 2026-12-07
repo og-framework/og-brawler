@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
-#include "DAttackCircle.h"
+#include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimTrig.h"
 #include <algorithm>

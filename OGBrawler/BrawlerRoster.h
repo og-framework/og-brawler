@@ -15,7 +15,7 @@
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/PhysicsDeclaration.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"

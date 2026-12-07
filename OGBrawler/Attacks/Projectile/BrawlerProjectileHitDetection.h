@@ -13,7 +13,7 @@
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulation/SurfaceFrame.h"
 #include "OGBrawler/SimulatableBrawler.h"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "glm/vec3.hpp"
 #include "glm/mat4x4.hpp"

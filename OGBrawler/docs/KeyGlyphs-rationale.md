@@ -53,7 +53,7 @@ The full list is pinned, glyph by glyph, by the brawler test case
 `keyGlyph` is one `switch` with a case per enumerator and no `default`; after the switch it returns
 an empty view. On MSVC the switch sits between a `#pragma warning(push)` that makes C4062
 ("enumerator not handled") an error and the matching pop, so a new `KeyId` without a glyph does not
-compile. That is the same device `dAttackStateName` in `OGBrawler/DAttackMachineSimulation.h` uses.
+compile. That is the same device `dAttackStateName` in `OGBrawler/Attack/DAttackMachineSimulation.h` uses.
 On another compiler the empty return is what the test sees: every enumerator from `KeyId::Key_A`
 through the pinned value `kLastKeyIdValueAsShipped` must have a non-empty glyph.
 

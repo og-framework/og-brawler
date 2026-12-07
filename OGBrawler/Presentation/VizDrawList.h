@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // docs/VizDrawList-rationale.md
 
-#include "OGBrawler/DAttackVisualizationUtils.h"
+#include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGBrawler/Presentation/VizPalette.h"
 #include "OGSimulation/SimTrig.h"
 #include "OGSimulation/SimulationFrame.h"
