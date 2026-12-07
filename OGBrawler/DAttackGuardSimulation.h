@@ -10,7 +10,6 @@
 #include "DAttackRadialSequence.h"
 #include "DAttackMachineSimulation.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/DAttackCircle.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationComparisonGlm.h"
@@ -36,26 +35,6 @@ namespace dAttackGuardSimulation
 
 class StaticData
 {
-public:
-	StaticData(const DAttackCircle& attackCircle)
-		: attackCircle(attackCircle)
-	{}
-
-	// Holds a reference into a sibling member of the owning simulatableBrawler::StaticData
-	// (attackCircle). Copying/moving would rebind that reference to the source object's
-	// member, dangling once the source is destroyed. The former hand-written copy ctor
-	// did exactly that silently — now compiler-enforced non-copyable.
-	StaticData(const StaticData&) = delete;
-	StaticData(StaticData&&) = delete;
-	StaticData& operator=(const StaticData&) = delete;
-	StaticData& operator=(StaticData&&) = delete;
-
-	const DAttackCircle& getAttackCircle() const { return attackCircle; }
-
-private:
-	StaticData() = delete;
-
-	const DAttackCircle& attackCircle;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

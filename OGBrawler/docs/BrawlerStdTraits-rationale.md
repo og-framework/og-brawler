@@ -44,7 +44,7 @@ The header includes og-simulation's and og-brawler's own headers only.
 | `Composition`, `SystemsExec` | `BrawlerComposition<EngineTraitsT>` and its systems executor | `BrawlerCompositionUImpl` (the same template over Unreal's Jolt traits) | the session's composition |
 | `WorldConfig` | the world host's config type | `TickDriverBackendUImpl::WorldConfig` (og-simulation-ue) | the return type of `worldConfig` |
 | `AuthorityPresentationSlice` | `BrawlerSessionGame::AuthorityPresentationSlice` | `BrawlerSessionGameUImpl::AuthorityPresentationSlice` | the score per character |
-| `kParkSnap` | `-0.5f * brawlerProjectileSimulation::kParkHeight`, 500 | `BrawlerJoltBindingUImpl::kParkSnap` | the presenter's park snap (§5) |
+| `kParkSnap` | `brawlerBodyParking::kParkSnap`, 500 (`BrawlerBodyParking-rationale.md`; computed from `brawlerProjectileSimulation::kParkHeight` until og-brawler-feature-separation task A2) | `BrawlerJoltBindingUImpl::kParkSnap` | the presenter's park snap (§5) |
 | `kMappedCategories` | the category table's bits, `0x3F` | `BrawlerJoltBindingUImpl::mappedCategories` | the world config |
 | `makeStaticData()` | `StaticData{}` | `BrawlerSessionGameUImpl::makeStaticData`, over the shipped console variables (§3) | the static data before the ABI's config changes it |
 | `makeSimulatable(staticData)` | `SimulatableBrawler(staticData)` | `UOGBrawlerSimulatableComponent::makeSimulatable` | the prototype of every character the host registers |

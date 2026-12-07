@@ -22,6 +22,7 @@
 #include "OGSimulation/SurfaceFrame.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
+#include "OGBrawler/Attack/BrawlerBodyParking.h"
 #include "OGBrawlerLog.h"
 
 #include "OGSimulation/CompilerControl.h"
@@ -39,7 +40,7 @@ namespace brawlerProjectileSimulation
 static constexpr uint32_t kMaxProjectilePoolSize = 3;
 
 // Off-world parking position — far below the playfield so parked bodies never interact.
-static constexpr float kParkHeight = -1000.f;
+static constexpr float kParkHeight = brawlerBodyParking::kParkHeight;
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

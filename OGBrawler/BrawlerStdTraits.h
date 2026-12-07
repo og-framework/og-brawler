@@ -15,8 +15,8 @@
 #include "OGSimulation/BodyId.h"
 #include "OGSimulation/CompilerControl.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "OGBrawler/Attack/BrawlerBodyParking.h"
 #include "OGBrawler/BrawlerComposition.h"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 #include "OGBrawler/BrawlerSessionGame.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -49,7 +49,7 @@ static_assert(kMappedCategories == 0x3Fu,
 	"(BrawlerJoltBindingUImpl::categoryChannels: body, guard, queryRouting, projectile, world, character), bits 0-5. A "
 	"category left out is dropped from every Jolt query that names it. Mirrored from that table by og-brawler-bevy task 4a");
 
-inline constexpr float kParkSnap = -0.5f * brawlerProjectileSimulation::kParkHeight;
+inline constexpr float kParkSnap = brawlerBodyParking::kParkSnap;
 
 constexpr glm::vec3 worldGravity(float gravity)
 {

@@ -265,7 +265,6 @@ public:
         // brawlerHitRouting::System branch 3; pinned absolutely in BrawlerHitRoutingTest.cpp.
         , m_projectileHitOnFlinchReaction{ HitReactionKind::Knockback, 17.89f, 0.f }
         , m_attackSimulationStaticData(m_attackSequences, m_attackCircle)
-        , m_guardSimulationStaticData(m_attackCircle)
         // 0.875 s × 8 m/s = 7 m travel distance (T26).
         // 6th arg (T29; narrowed T31) = guardMiddleSectionHalfAngle 0.25 rad (≈14.3°) →
         //   only a near-centre-line guard alignment blocks the projectile, matching the
@@ -377,8 +376,8 @@ public:
             "above for this reason - add the swing and its reaction in the same edit.");
     }
 
-    // Non-copyable / non-movable, compiler-enforced. The sub-StaticData members
-    // (m_attackSimulationStaticData / m_guardSimulationStaticData) hold references
+    // Non-copyable / non-movable, compiler-enforced. The sub-StaticData member
+    // (m_attackSimulationStaticData) holds references
     // into this object's own sibling members (m_attackSequences / m_attackCircle);
     // any copy or move would rebind those references to the source instance and
     // dangle once it is destroyed. This is the type-level guarantee behind the
