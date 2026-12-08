@@ -13,6 +13,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Presentation/AimArrowVisualization.h"
 #include "OGSimulation/SimulationFrame.h"
 
 #include "OGSimulation/CompilerControl.h"
@@ -86,10 +87,12 @@ void drawAimIndicator(IndicatorRendererType rendererFunctor,
 	unsigned int attackSequenceId,
 	bool attackInProgress,
 	const glm::vec3& rootTranslation,
-	const dAttackRadialSimulation::StaticData& radialSimulationStaticData)
+	const dAttackRadialSimulation::StaticData& radialSimulationStaticData,
+	bool drawsAimArrow)
 {
 	const float aimArchAngle = 0.1f;
-	rendererFunctor.drawLine(rootTranslation - aimDirection * 0.3f, rootTranslation + aimDirection * radialSimulationStaticData.getAttackCircle().getOuterRadius(), 1, 0.01f);
+	if (drawsAimArrow)
+		aimArrowVisualization::detail::drawAimArrow(rendererFunctor, aimDirection, rootTranslation, radialSimulationStaticData.getAttackCircle().getOuterRadius());
 	// Green outer arc visualizing the forward-strike window. UE DrawDebugCircleArc sweeps
 	// from -AngleWidth to +AngleWidth (it's a half-angle — see DrawDebugHelpers.cpp:497),
 	// so π/16 gives a total span of π/8.
@@ -119,12 +122,10 @@ void drawAimIndicator(IndicatorRendererType rendererFunctor,
 	}
 
 
-	// moveDirectionWorld normalized — retained for the yellow move-direction line below.
 	// The forward/left/right classification, the inner-circle origin point, and the
 	// predicted attack-sequence id are now produced by dAttackDirection::classify (in visualize)
 	// and the shared pure helper dAttackVisualizationUtils::attackIndicatorGeometryFor (see
 	// below), so the aim viz and the new block-prediction viz cannot drift on either value.
-	const glm::vec3 moveDirection = glm::normalize(glm::vec3(moveDirectionWorld));
 
 
 	// Red lined attack-direction indicator (thicker than the green reference arcs above).
@@ -240,21 +241,20 @@ void drawAimIndicator(IndicatorRendererType rendererFunctor,
 		}
 	}
 
-	if (glm::length(moveStick) > 0.0001f)
-		rendererFunctor.drawLine(rootTranslation - moveDirection*0.15f, rootTranslation + moveDirection * radialSimulationStaticData.getAttackCircle().getInnerRadius() * 0.4f, 3, 0.01f);
-
-}
+	if (drawsAimArrow)
+		aimArrowVisualization::detail::drawMoveDirection(rendererFunctor, moveStick, moveDirectionWorld, rootTranslation, radialSimulationStaticData.getAttackCircle().getInnerRadius());
 
 }
 
 template <typename RendererFunctorType, typename LoggingFunctorType>
-void visualize(const Input<RendererFunctorType, LoggingFunctorType>& input,
+void visualizeIndicator(const Input<RendererFunctorType, LoggingFunctorType>& input,
 	const dAttackRadialSimulation::State& simulationState,
 	const dAttackRadialSimulation::InitialConditions& simulationInitialConditions,
 	const dAttackRadialSimulation::DerivedState& radialSimulationDerivedState,
 	const dAttackRadialSimulation::StaticData& radialSimulationStaticData,
 	const dAttackGuardSimulation::State& guardState,
-	State& state)
+	State& state,
+	bool drawsAimArrow)
 {
 	// activeAttackSequence may carry a reserved sentinel (e.g. kHadoukenSequenceSentinel)
 	// for the 1+ ticks between the machine writing it and the Attacking→Idle exit clearing
@@ -297,8 +297,40 @@ void visualize(const Input<RendererFunctorType, LoggingFunctorType>& input,
 	dAttackVisualizationUtils::drawInIndicatorFrame(rendererFunctor, rootTranslation, indicatorUp,
 		[&](auto indicatorRenderer) {
 			detail::drawAimIndicator(indicatorRenderer, indicatorAim, input.getMoveDirection(), indicatorMove,
-				attackSequenceId, attackInProgress, rootTranslation, radialSimulationStaticData);
+				attackSequenceId, attackInProgress, rootTranslation, radialSimulationStaticData, drawsAimArrow);
 		});
+}
+
+}
+
+// [og-brawler-feature-separation A27] The whole aim indicator: the radial's circle and the core's
+// arrow (aimArrowVisualization), in today's order and in one frame. For its direct callers.
+template <typename RendererFunctorType, typename LoggingFunctorType>
+void visualize(const Input<RendererFunctorType, LoggingFunctorType>& input,
+	const dAttackRadialSimulation::State& simulationState,
+	const dAttackRadialSimulation::InitialConditions& simulationInitialConditions,
+	const dAttackRadialSimulation::DerivedState& radialSimulationDerivedState,
+	const dAttackRadialSimulation::StaticData& radialSimulationStaticData,
+	const dAttackGuardSimulation::State& guardState,
+	State& state)
+{
+	detail::visualizeIndicator(input, simulationState, simulationInitialConditions, radialSimulationDerivedState,
+		radialSimulationStaticData, guardState, state, true);
+}
+
+// [og-brawler-feature-separation A27] The radial's circle only: the indicator without the arrow,
+// which brawlerPresentation::visualizeBrawler draws in the core's group.
+template <typename RendererFunctorType, typename LoggingFunctorType>
+void visualizeCircle(const Input<RendererFunctorType, LoggingFunctorType>& input,
+	const dAttackRadialSimulation::State& simulationState,
+	const dAttackRadialSimulation::InitialConditions& simulationInitialConditions,
+	const dAttackRadialSimulation::DerivedState& radialSimulationDerivedState,
+	const dAttackRadialSimulation::StaticData& radialSimulationStaticData,
+	const dAttackGuardSimulation::State& guardState,
+	State& state)
+{
+	detail::visualizeIndicator(input, simulationState, simulationInitialConditions, radialSimulationDerivedState,
+		radialSimulationStaticData, guardState, state, false);
 }
 
 }

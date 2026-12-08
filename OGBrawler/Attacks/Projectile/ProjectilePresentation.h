@@ -3,7 +3,8 @@
 
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileVisualization.h"
-#include "OGBrawler/SimulatableBrawlerTypes.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileStaticData.h"
+#include "OGBrawler/Presentation/VizContext.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
@@ -11,20 +12,20 @@ OGSIM_OPTIMIZE_OFF
 namespace brawlerProjectile
 {
 
-template <typename RendererT, typename ClockT>
-void visualize(const RendererT& rendererFunctorImpl, const simulatableBrawler::StaticData& staticData,
-    const ClockT& displayClock, const simulatableBrawler::AllState& attackSimAllState,
-    brawlerProjectileVisualization::State& projectile)
+template <typename RendererT, typename LoggerT, typename ClockT>
+void visualize(const brawlerPresentation::VizContext<RendererT, LoggerT>& context, const ClockT& displayClock,
+    const brawlerProjectileSimulation::State& projectileState,
+    const brawlerProjectileSimulation::DerivedState& projectileDerivedState,
+    const brawlerProjectile::StaticDataSet& staticData, brawlerProjectileVisualization::State& projectile)
 {
-    const simulatableBrawler::State* attackSimState = &(attackSimAllState.getState());
     brawlerProjectileVisualization::Input projectileVisualizationInput(
-        rendererFunctorImpl,
+        context.rendererFunctorImpl,
         staticData.m_projectileStaticData,
         displayClock.predictionTick,
         displayClock.stepDeltaSeconds);
     brawlerProjectileVisualization::visualize(projectileVisualizationInput,
-        (*attackSimState).get<brawlerProjectileSimulation::State>(),
-        attackSimAllState.getDerivedState().get<brawlerProjectileSimulation::DerivedState>(),
+        projectileState,
+        projectileDerivedState,
         projectile);
 }
 

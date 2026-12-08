@@ -79,8 +79,9 @@ slice, walks a list or builds an input.
 `PresentationDrawListTest.cpp` (a standing brawler records 100 calls with it on and 18 with it off). With the option off it
 must cost one bool read; a conjunct behind a fetch makes "off" cost the fetch on every frame for every character.
 
-**Correction.** "First" no longer holds literally: the gate sits after the radial, aim and projectile passes, where the
-shipped code had it, and the host reads the switch into `PresentationOptions` before the pass. What the shipped rule
+**Correction.** "First" no longer holds literally: the gate sits last, after the radial's and the projectile's groups
+and the aim arrow (the grouped draws, `BrawlerPresentation-rationale.md` §3; the shipped code had it after the radial, aim
+and projectile passes), and the host reads the switch into `PresentationOptions` before the pass. What the shipped rule
 protects, the price of "off", is unchanged. The per-frame read of the switch is the host's: Unreal's
 `OGBrawlerSimulatableComponent-guards.md` G-26.
 

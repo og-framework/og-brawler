@@ -4,18 +4,22 @@
 
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerMovementVisualization.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileVisualization.h"
 #include "OGBrawler/BrawlerVisualizationInputSource.h"
 #include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
 #include "OGBrawler/Attacks/Radial/DAttackBlockPredictionVisualization.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialVisualization.h"
 #include "OGBrawler/Attacks/Radial/DAttackTargetVisualizationTwo.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
+#include "OGBrawler/Presentation/AimArrowVisualization.h"
 #include "OGBrawler/Presentation/VizPalette.h"
 #include "OGBrawler/Presentation/PresentationOptions.h"
+#include "OGBrawler/Presentation/VizContext.h"
 #include "OGBrawler/Attacks/Projectile/ProjectilePresentation.h"
 #include "OGBrawler/Attacks/Radial/RadialPresentation.h"
 #include "OGBrawler/SimCharacterId.h"
@@ -114,8 +118,7 @@ VisualizedFrame visualizeBrawler(SessionT& session, unsigned int ownKey, const L
     if (localInput != nullptr && localInput->hasInputComponent())
         tmpAimInput = aimDirection;
 
-    brawlerRadial::visualizeSwing(deltaTime, tmpAimInput, rendererFunctorImpl, loggingFunctor, staticData,
-        attackSimAllState, vizStates.radial);
+    const dAttackMachineSimulation::MovementScheme movementScheme = dAttackMachineSimulation::g_movementScheme.load();
 
     // ⛔G-01  docs/BrawlerPresentation-guards.md
     const bool hasLiveLocalInput =
@@ -128,11 +131,44 @@ VisualizedFrame visualizeBrawler(SessionT& session, unsigned int ownKey, const L
             [localInput]() { return localInput->buildLatestVisualizationInput(); },
             session.runtime().getLastRelayedInput(ownKey));
 
-    brawlerRadial::visualizeAim(deltaTime, vizPlayerInput, rendererFunctorImpl, loggingFunctor, staticData,
-        attackSimAllState, vizStates.aim);
+    const VizContext<RendererT, LoggerT> context{movementScheme, options, loggingFunctor, vizPlayerInput, deltaTime,
+        tmpAimInput, rendererFunctorImpl};
 
-    brawlerProjectile::visualize(rendererFunctorImpl, staticData, displayClock, attackSimAllState,
+    brawlerRadial::visualizeSwing(context, (*attackSimState).get<dAttackRadialSimulation::State>(),
+        (*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
+        attackSimAllState.getDerivedState().get<dAttackRadialSimulation::DerivedState>(), staticData.m_radial,
+        vizStates.radial);
+
+    brawlerRadial::visualizeAim(context, (*attackSimState).get<dAttackRadialSimulation::State>(),
+        (*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
+        attackSimAllState.getDerivedState().get<dAttackRadialSimulation::DerivedState>(),
+        (*attackSimState).get<dAttackGuardSimulation::State>(), staticData.m_radial, vizStates.aim);
+
+    brawlerRadial::visualizeTargets(context, session.editVizQuery(), (*attackSimState).get<dAttackMachineSimulation::State>(),
+        (*attackSimState).get<dAttackRadialSimulation::State>(), (*attackSimState).get<dAttackGuardSimulation::State>(),
+        staticData.m_radial, vizStates.target);
+
+    {
+        if (vizPlayerInput.has_value())
+        {
+            brawlerRadial::visualizeBlockPrediction(context, session.getVizReader(), session.editVizQuery(),
+                (*attackSimState).get<dAttackRadialSimulation::State>(), (*attackSimState).get<dAttackGuardSimulation::State>(),
+                staticData.m_radial, vizStates.blockPrediction);
+        }
+    }
+
+    brawlerProjectile::visualize(context, displayClock, (*attackSimState).get<brawlerProjectileSimulation::State>(),
+        attackSimAllState.getDerivedState().get<brawlerProjectileSimulation::DerivedState>(), staticData.m_projectile,
         vizStates.projectile);
+
+    if (vizPlayerInput.has_value())
+    {
+        aimArrowVisualization::visualize(rendererFunctorImpl, vizPlayerInput->aimDirection, vizPlayerInput->moveStick,
+            vizPlayerInput->moveDirectionWorld,
+            brawlerRadial::aimArrowFrame((*attackSimState).get<dAttackRadialSimulation::State>(),
+                (*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
+                (*attackSimState).get<dAttackGuardSimulation::State>(), staticData.m_radial));
+    }
 
     // ⛔G-03  docs/BrawlerPresentation-guards.md
     if (options.movementVisualization)
@@ -143,18 +179,6 @@ VisualizedFrame visualizeBrawler(SessionT& session, unsigned int ownKey, const L
             (*attackSimState).get<brawlerMovementSimulation::State>(),
             attackSimAllState.getDerivedState().get<brawlerMovementSimulation::DerivedState>(),
             staticData.m_movementStaticData);
-    }
-
-    brawlerRadial::visualizeTargets(deltaTime, tmpAimInput, session.editVizQuery(), rendererFunctorImpl, options,
-        staticData, attackSimAllState, vizStates.target);
-
-    {
-        if (vizPlayerInput.has_value())
-        {
-            brawlerRadial::visualizeBlockPrediction(deltaTime, vizPlayerInput, session.getVizReader(),
-                session.editVizQuery(), rendererFunctorImpl, staticData, attackSimAllState,
-                vizStates.blockPrediction);
-        }
     }
 
     return VisualizedFrame{displayVizState, vizPlayerInput, displayClock.predictionTick};

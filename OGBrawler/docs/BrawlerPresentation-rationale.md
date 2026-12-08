@@ -2,8 +2,8 @@
 # BrawlerPresentation — rationale
 
 Source: `OGBrawler/Presentation/BrawlerPresentation.h`. Guards: `BrawlerPresentation-guards.md` (G-01 … G-03). Tests:
-og-brawler-tests' `PresentationDrawListTest.cpp` (the pass, against a copy of the pre-move sequence and through the draw
-list), `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, `poseFrameOf`) and
+og-brawler-tests' `PresentationDrawListTest.cpp` (the pass, against a copy of the pass's sequence and through the draw
+list; with `RadialDrawPinsTest.cpp` and `ProjectileDrawPinsTest.cpp`, each group's calls, §3), `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, `poseFrameOf`) and
 `PresentationRegistrationTest.cpp` (`registerVizVolumes`, and the pose's active attack sequence).
 
 ## 1. What it is for
@@ -25,8 +25,8 @@ e125dc6). It moved with its order, its gates and its early returns; the Unreal l
 | the cvars `OGBrawler.Viz.Movement` and `DAttackTargetVisualization.legacyEnemyRangeArcsEnabled` | `options` (`PresentationOptions`) |
 | `DeltaTime` | `deltaTime` |
 
-`dAttackMachineSimulation::g_movementScheme` is read inside the pass, as before: it is og-brawler's own global, not an
-Unreal lookup, and every host shares it.
+`dAttackMachineSimulation::g_movementScheme` is read inside the pass, as before, once per pass into the viz context
+(§3): it is og-brawler's own global, not an Unreal lookup, and every host shares it.
 
 Unreal keeps the manager lookup above the pass and the input-history poll below it. The poll feeds the screen-space
 input-history display, an Unreal HUD that R2 §6.4 leaves in Unreal until a screen-space draw list exists (its P5). The
@@ -35,7 +35,7 @@ poll needs three things the pass computed, so the pass returns them as `Visualiz
 (`predictionTick`). A null `state` is the pass's early return, and Unreal returns there too, as before.
 
 `registerVizVolumes` builds the visualization states that need a query volume, over a volume a host's registrar
-registers (Unreal's `initializeWithManager` before og-brawler-feature-separation task A18). It is idempotent: once the
+registers (called by Unreal's `initializeWithManager`; inlined there before A18). It is idempotent: once the
 states hold the volume's id, a further call registers nothing, and a failed registration leaves them empty for the
 host's retry.
 
@@ -73,7 +73,7 @@ counts with a counting fake session.
 
 `LocalInputT` needs `hasInputComponent()`, `buildAimDirection()` and `buildLatestVisualizationInput()`, all `const`;
 Unreal passes its `UOGBrawlerInputCollectionComponent`. The renderer is any functor with the seven-op seam
-(`DAttackRendererFunctorUImpl`'s ops); a functor needs only the ops the six visualizations call, and the pass holds it by
+(`DAttackRendererFunctorUImpl`'s ops); a functor needs only the ops the visualizations call, and the pass holds it by
 value, as every visualization does. The logger needs `logVec3` and `logInt`.
 
 ## 3. The pass, in order
@@ -83,26 +83,61 @@ value, as every visualization does. The logger needs `logVec3` and `logInt`.
 2. `buildAimDirection()` when there is an input collection. It is called even when its value is not used (a remote
    character's collection), because Unreal did, and Unreal's development builds check the aim's length in it.
 3. `tmpAimInput`: the live aim for a character with live input, else the remote facing (§6).
-4. The radial pass, `visualize2` in an aim-relative movement scheme and `visualize` otherwise.
-5. The visualization input (§4); then the aim pass, when there is one.
-6. The projectile pass, on the snapshot's tick and step length.
-7. The movement debug pass, when `options.movementVisualization` (guard G-03).
-8. The target pass, with `options.legacyEnemyRangeArcs`.
-9. The block-prediction pass, when there is a visualization input.
+4. The movement scheme, `dAttackMachineSimulation::g_movementScheme`, read once. Before og-brawler-feature-separation task
+   A27 the radial pass read it here, before the visualization input, and Unreal's live input build reads the same global
+   (`loadRoutingSettings` in `InputMapping/BrawlerInputCollection.h`), so the read stays before the input.
+5. The visualization input (§4).
+6. The viz context, `VizContext` (`VizContext-rationale.md`): the scheme, the options, the logger, the visualization
+   input, the frame's length, `tmpAimInput` and the renderer, all read-only.
+7. **The radial's group** (`brawlerRadial`, `Attacks/Radial/RadialPresentation.h`):
+   1. the swing, `visualize2` in an aim-relative movement scheme and `visualize` otherwise;
+   2. the aim circle, when there is a visualization input;
+   3. the targets, with `options.legacyEnemyRangeArcs`;
+   4. the block prediction, when there is a visualization input.
+8. **The projectile's group** (`brawlerProjectile::visualize`, `Attacks/Projectile/ProjectilePresentation.h`), on the
+   snapshot's tick and step length.
+9. **The core's group:**
+   1. the aim arrow, when there is a visualization input (`aimArrowVisualization::visualize`, below);
+   2. the movement debug pass, when `options.movementVisualization` (guard G-03).
 
 The two unread locals Unreal computed after the aim, the move stick and the world move direction (with `simFrame::kRight`
 as the fallback), were dead: nothing read them, and their getters only compute. They were deleted rather than moved.
 
-`PresentationDrawListTest.cpp`'s `VisualizeBrawlerMakesThePreMoveCallSequence` runs a copy of the pre-move sequence and the
-moved pass over the same 117 scenarios and requires bit-identical call streams; a mutant that runs the projectile pass
-before the aim pass fails it.
+**Why the draws are grouped.** The user's ruling R1 in og-brawler-feature-separation (the design's Revision 3, §5.7, in
+that initiative's workspace outside this repository): each feature's draws are drawn together, one run of the list per
+feature, so that each run can be pinned on its own. Task A27 made the change, the one deliberate change of draw order in
+that initiative's first stage. Before it the order was the swing, the aim, the projectile, the movement, the targets and
+the block prediction. Within each group the calls, their order and their arguments are the ones from before, and the list
+holds the same calls.
+
+**The aim's split** (the design's OQ5). Two of the aim indicator's draws show only the input, the aim line and the
+move-direction line, so they are the core's (`OGBrawler/Presentation/AimArrowVisualization.h`); the indicator's arcs, its
+marker and its weapon are the radial's. The arrow is drawn in the radial's indicator frame with the radial's radii. The
+core gets those from `brawlerRadial::aimArrowFrame`, which computes them as `dAttackAimVisualization::visualize` does; the
+core reads no radial state itself. `dAttackAimVisualization::visualizeCircle` draws the radial's part, and
+`dAttackAimVisualization::visualize` still draws the whole indicator for the tests that call it directly.
+
+**The doors.** Block prediction's `if (vizPlayerInput.has_value())` stays in the core, around the radial's call, so the
+session's two doors are asked on the same frames and as often as before (§2). The pass calls them in the arguments of
+the feature call that uses them.
+
+**What a feature's function gets.** The context, by `const&`; its own static data (`brawlerRadial::StaticDataSet` or
+`brawlerProjectile::StaticDataSet`); the state slices its draws read, each `const`, which the core takes with `get<>` at
+the call; the session's doors it uses; and its own visualization state, the only thing it writes. None gets the session,
+the whole `BrawlerVizStates`, `simulatableBrawler::StaticData` or `AllState`, and neither feature names the other.
+
+og-brawler-tests pins the order. `PresentationDrawListTest.cpp`'s `VisualizeBrawlerMakesThePreMoveCallSequence` runs a
+copy of the pass's sequence, in the grouped order, and the pass over the same 117 scenarios, and requires bit-identical
+call streams. Against the list recorded from the code before A27, `RadialDrawPinsTest.cpp`,
+`ProjectileDrawPinsTest.cpp` and `PresentationDrawListTest.cpp`'s `TheCoreGroupIsA18sCoreCalls` require each group's
+calls bit for bit, and `TheGroupedListDrawsEveryA18CallOnce` requires the same calls overall.
 
 ## 4. The render-side input echo
 
 *Moved from Unreal's `OGBrawlerSimulatableComponent-rationale.md` §10, and re-checked.*
 
-**One input source, resolved once per frame.** `vizPlayerInput` is computed once and shared by the aim and the
-block-prediction passes, so they can never draw two different samples of the same frame.
+**One input source, resolved once per frame.** `vizPlayerInput` is computed once and shared by the aim circle, the
+block-prediction pass and the aim arrow, so they can never draw two different samples of the same frame.
 
 **`hasInputComponent()` is the local-versus-remote discriminator** (guard G-01). In Unreal it is true for a locally
 controlled character: the bindings it reports are installed by `setupBindings`, which is reached only from
@@ -113,7 +148,8 @@ controlled character: the bindings it reports are installed by `setupBindings`, 
   authority relayed it and the source the simulation's own prediction of that character resolves from. It is deliberately
   not the per-tick scheduled read: the visualization wants "what is this player doing", not "which input does tick N run
   on", and the scheduled read lags by the schedule.
-- Nothing relayed yet answers `std::nullopt`, and the aim and block-prediction passes are skipped for that frame.
+- Nothing relayed yet answers `std::nullopt`, and the aim circle, the block-prediction pass and the aim arrow are skipped
+  for that frame.
 
 `simulatableBrawler::selectVisualizationInput` (`BrawlerVisualizationInputSource.h`) states the rule and samples the live
 input only on the local path, lazily. The live sample carries continuous fields only: Unreal builds it with

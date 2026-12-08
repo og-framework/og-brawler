@@ -7,14 +7,17 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialVisualization.h"
 #include "OGBrawler/Attacks/Radial/DAttackTargetVisualizationTwo.h"
+#include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGBrawler/Attacks/Radial/RadialStaticData.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
-#include "OGBrawler/Presentation/PresentationOptions.h"
-#include "OGBrawler/SimulatableBrawlerTypes.h"
+#include "OGBrawler/Presentation/AimArrowVisualization.h"
+#include "OGBrawler/Presentation/VizContext.h"
 #include "OGSimulation/QueryGeometry.h"
 
+#include "glm/gtc/matrix_transform.hpp"
+#include "glm/gtc/quaternion.hpp"
 #include "glm/mat4x4.hpp"
 #include "glm/vec3.hpp"
 
@@ -30,100 +33,111 @@ namespace brawlerRadial
 {
 
 template <typename RendererT, typename LoggerT>
-void visualizeSwing(float deltaTime, const glm::vec3& tmpAimInput, const RendererT& rendererFunctorImpl,
-    const LoggerT& loggingFunctor, const simulatableBrawler::StaticData& staticData,
-    const simulatableBrawler::AllState& attackSimAllState, dAttackRadialVisualization::State& radial)
+void visualizeSwing(const brawlerPresentation::VizContext<RendererT, LoggerT>& context,
+    const dAttackRadialSimulation::State& radialState,
+    const dAttackRadialSimulation::InitialConditions& radialInitialConditions,
+    const dAttackRadialSimulation::DerivedState& radialDerivedState, const brawlerRadial::StaticDataSet& staticData,
+    dAttackRadialVisualization::State& radial)
 {
-    const simulatableBrawler::State* attackSimState = &(attackSimAllState.getState());
-    dAttackRadialVisualization::Input attackCircularVisualizationInput(deltaTime,
-        tmpAimInput,
-        rendererFunctorImpl,
-        loggingFunctor);
-    if (dAttackMachineSimulation::isAimRelativeFamily(dAttackMachineSimulation::g_movementScheme.load()))
+    dAttackRadialVisualization::Input attackCircularVisualizationInput(context.deltaTime,
+        context.tmpAimInput,
+        context.rendererFunctorImpl,
+        context.loggingFunctor);
+    if (dAttackMachineSimulation::isAimRelativeFamily(context.movementScheme))
     {
         dAttackRadialVisualization::visualize2(attackCircularVisualizationInput,
-            (*attackSimState).get<dAttackRadialSimulation::State>(),
-            (*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
-            attackSimAllState.getDerivedState().get<dAttackRadialSimulation::DerivedState>(),
+            radialState,
+            radialInitialConditions,
+            radialDerivedState,
             staticData.m_attackSimulationStaticData,
             radial);
     }
     else
     {
         dAttackRadialVisualization::visualize(attackCircularVisualizationInput,
-            (*attackSimState).get<dAttackRadialSimulation::State>(),
-            (*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
-            attackSimAllState.getDerivedState().get<dAttackRadialSimulation::DerivedState>(),
+            radialState,
+            radialInitialConditions,
+            radialDerivedState,
             staticData.m_attackSimulationStaticData,
             radial);
     }
 }
 
 template <typename RendererT, typename LoggerT>
-void visualizeAim(float deltaTime, const std::optional<simulatableBrawler::PlayerInput>& vizPlayerInput,
-    const RendererT& rendererFunctorImpl, const LoggerT& loggingFunctor,
-    const simulatableBrawler::StaticData& staticData, const simulatableBrawler::AllState& attackSimAllState,
-    std::optional<dAttackAimVisualization::State>& aim)
+void visualizeAim(const brawlerPresentation::VizContext<RendererT, LoggerT>& context,
+    const dAttackRadialSimulation::State& radialState,
+    const dAttackRadialSimulation::InitialConditions& radialInitialConditions,
+    const dAttackRadialSimulation::DerivedState& radialDerivedState, const dAttackGuardSimulation::State& guardState,
+    const brawlerRadial::StaticDataSet& staticData, std::optional<dAttackAimVisualization::State>& aim)
 {
-    const simulatableBrawler::State* attackSimState = &(attackSimAllState.getState());
-    if (vizPlayerInput.has_value())
+    if (context.vizPlayerInput.has_value())
     {
-        dAttackAimVisualization::Input aimInput(deltaTime,
-            vizPlayerInput->aimDirection,
-            rendererFunctorImpl,
-            loggingFunctor,
-            vizPlayerInput->moveStick,
-            vizPlayerInput->moveDirectionWorld);
+        dAttackAimVisualization::Input aimInput(context.deltaTime,
+            context.vizPlayerInput->aimDirection,
+            context.rendererFunctorImpl,
+            context.loggingFunctor,
+            context.vizPlayerInput->moveStick,
+            context.vizPlayerInput->moveDirectionWorld);
 
-        dAttackAimVisualization::visualize(aimInput,
-            (*attackSimState).get<dAttackRadialSimulation::State>(),
-            (*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
-            attackSimAllState.getDerivedState().get<dAttackRadialSimulation::DerivedState>(),
+        dAttackAimVisualization::visualizeCircle(aimInput,
+            radialState,
+            radialInitialConditions,
+            radialDerivedState,
             staticData.m_attackSimulationStaticData,
-            (*attackSimState).get<dAttackGuardSimulation::State>(),
+            guardState,
             aim.value());
     }
 }
 
-template <typename QueryT, typename RendererT>
-void visualizeTargets(float deltaTime, const glm::vec3& tmpAimInput, QueryT& vizQuery,
-    const RendererT& rendererFunctorImpl, const brawlerPresentation::PresentationOptions& options,
-    const simulatableBrawler::StaticData& staticData, const simulatableBrawler::AllState& attackSimAllState,
+template <typename QueryT, typename RendererT, typename LoggerT>
+void visualizeTargets(const brawlerPresentation::VizContext<RendererT, LoggerT>& context, QueryT& vizQuery,
+    const dAttackMachineSimulation::State& machineState, const dAttackRadialSimulation::State& radialState,
+    const dAttackGuardSimulation::State& guardState, const brawlerRadial::StaticDataSet& staticData,
     std::optional<dAttackTargetVisualizationTwo::State>& target)
 {
-    const simulatableBrawler::State* attackSimState = &(attackSimAllState.getState());
-    dAttackTargetVisualizationTwo::Input attackTargetVisualizationInput(deltaTime,
-        tmpAimInput,
+    dAttackTargetVisualizationTwo::Input attackTargetVisualizationInput(context.deltaTime,
+        context.tmpAimInput,
         vizQuery,
-        rendererFunctorImpl,
-        options.legacyEnemyRangeArcs);
+        context.rendererFunctorImpl,
+        context.options.legacyEnemyRangeArcs);
     dAttackTargetVisualizationTwo::visualize(attackTargetVisualizationInput,
         target.value(),
         staticData.m_attackSimulationStaticData,
-        (*attackSimState).get<dAttackMachineSimulation::State>(),
-        (*attackSimState).get<dAttackRadialSimulation::State>(),
-        (*attackSimState).get<dAttackGuardSimulation::State>());
+        machineState,
+        radialState,
+        guardState);
 }
 
-template <typename ReaderT, typename QueryT, typename RendererT>
-void visualizeBlockPrediction(float deltaTime, const std::optional<simulatableBrawler::PlayerInput>& vizPlayerInput,
-    const ReaderT& vizReader, QueryT& vizQuery, const RendererT& rendererFunctorImpl,
-    const simulatableBrawler::StaticData& staticData, const simulatableBrawler::AllState& attackSimAllState,
+template <typename ReaderT, typename QueryT, typename RendererT, typename LoggerT>
+void visualizeBlockPrediction(const brawlerPresentation::VizContext<RendererT, LoggerT>& context, const ReaderT& vizReader,
+    QueryT& vizQuery, const dAttackRadialSimulation::State& radialState, const dAttackGuardSimulation::State& guardState,
+    const brawlerRadial::StaticDataSet& staticData,
     std::optional<dAttackBlockPredictionVisualization::State>& blockPrediction)
 {
-    const simulatableBrawler::State* attackSimState = &(attackSimAllState.getState());
-    dAttackBlockPredictionVisualization::Input blockPredInput(deltaTime,
-        vizPlayerInput->aimDirection,
-        vizPlayerInput->moveStick,
-        vizPlayerInput->moveDirectionWorld,
+    dAttackBlockPredictionVisualization::Input blockPredInput(context.deltaTime,
+        context.vizPlayerInput->aimDirection,
+        context.vizPlayerInput->moveStick,
+        context.vizPlayerInput->moveDirectionWorld,
         vizReader,
         vizQuery,
-        rendererFunctorImpl);
+        context.rendererFunctorImpl);
     dAttackBlockPredictionVisualization::visualize(blockPredInput,
         blockPrediction.value(),
         staticData.m_attackSimulationStaticData,
-        (*attackSimState).get<dAttackRadialSimulation::State>(),
-        (*attackSimState).get<dAttackGuardSimulation::State>());
+        radialState,
+        guardState);
+}
+
+inline aimArrowVisualization::Frame aimArrowFrame(const dAttackRadialSimulation::State& radialState,
+    const dAttackRadialSimulation::InitialConditions& radialInitialConditions,
+    const dAttackGuardSimulation::State& guardState, const brawlerRadial::StaticDataSet& staticData)
+{
+    const glm::mat4 rootTransform = glm::translate(glm::mat4(1.f), radialState.bodyState.position)
+                                   * glm::mat4_cast(radialState.bodyState.rotation);
+    const DAttackCircle& circle = staticData.m_attackSimulationStaticData.getAttackCircle();
+    return aimArrowVisualization::Frame{glm::vec3(rootTransform[3]),
+        dAttackVisualizationUtils::aimIndicatorUp(radialInitialConditions, guardState), circle.getOuterRadius(),
+        circle.getInnerRadius()};
 }
 
 template <typename RegistrarT>
