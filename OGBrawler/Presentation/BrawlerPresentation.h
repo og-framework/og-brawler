@@ -28,6 +28,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
@@ -46,6 +47,13 @@ struct BrawlerVizStates
     std::optional<dAttackAimVisualization::State> aim;
     std::optional<dAttackBlockPredictionVisualization::State> blockPrediction;
 };
+
+template <typename RegistrarT>
+bool registerVizVolumes(BrawlerVizStates& states, const simulatableBrawler::StaticData& staticData, RegistrarT&& registrar)
+{
+    return brawlerRadial::registerVizVolumes(states.target, states.aim, states.blockPrediction, staticData.m_radial,
+        std::forward<RegistrarT>(registrar));
+}
 
 struct VisualizedFrame
 {
@@ -196,7 +204,7 @@ std::optional<BrawlerPoseFrame> poseFrameOf(const RuntimeT& runtime, SimCharacte
     frame.facing = facingRotationOf(horizontalFacingOf(aim));
     frame.guardUp = dAttackVisualizationUtils::guardBodyUp(guard);
     frame.machineState = state.get<dAttackMachineSimulation::State>().m_currentState;
-    frame.activeAttackSequence = state.get<dAttackRadialSimulation::InitialConditions>().activeAttackSequence;
+    frame.activeAttackSequence = state.get<dAttackMachineSimulation::State>().m_activeAttackSequence;
     return frame;
 }
 

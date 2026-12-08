@@ -3,7 +3,8 @@
 
 Source: `OGBrawler/Presentation/BrawlerPresentation.h`. Guards: `BrawlerPresentation-guards.md` (G-01 … G-03). Tests:
 og-brawler-tests' `PresentationDrawListTest.cpp` (the pass, against a copy of the pre-move sequence and through the draw
-list) and `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, `poseFrameOf`).
+list), `PresentationConceptTest.cpp` (the concept the pass reads the session through, the facing rule, `poseFrameOf`) and
+`PresentationRegistrationTest.cpp` (`registerVizVolumes`, and the pose's active attack sequence).
 
 ## 1. What it is for
 
@@ -32,6 +33,11 @@ input-history display, an Unreal HUD that R2 §6.4 leaves in Unreal until a scre
 poll needs three things the pass computed, so the pass returns them as `VisualizedFrame`: the display state it drew
 (`state`, null when it drew nothing), the visualization input it selected (`vizPlayerInput`) and the snapshot's tick
 (`predictionTick`). A null `state` is the pass's early return, and Unreal returns there too, as before.
+
+`registerVizVolumes` builds the visualization states that need a query volume, over a volume a host's registrar
+registers (Unreal's `initializeWithManager` before og-brawler-feature-separation task A18). It is idempotent: once the
+states hold the volume's id, a further call registers nothing, and a failed registration leaves them empty for the
+host's retry.
 
 **Measured share** (`impl/tasks/35/moved_check.py`, in the initiative workspace): of the 117 code lines of the pre-move
 block, 110 are in `visualizeBrawler` verbatim after whitespace and the table's spellings are normalised (94.0 %). Three
@@ -155,7 +161,7 @@ Unreal's humanoid facing is `OGBrawlerUECharacter.cpp`'s own code and does not r
 One per brawler per frame, for a host that draws the body itself (task 16's Bevy host first): the sim id, the tint index
 (`vizPalette::tintIndexFor`), flags (`kPoseFlagLocal`, `kPoseFlagSupported`, `kPoseFlagFrozen`, from the movement state's
 flags as Unreal's `vizGround` reads them), the root position the host's presenter placed, the facing, the guard body's up,
-the machine state and the active attack sequence. Without a display state, or for `SimCharacterId::None`, it answers
+the machine state and the machine's active attack sequence. Without a display state, or for `SimCharacterId::None`, it answers
 `std::nullopt`.
 
 The facing is the rotation about `simFrame::kTurnAxis` that takes `simFrame::kForward` to the horizontal facing. It is

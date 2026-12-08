@@ -7,14 +7,21 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialVisualization.h"
 #include "OGBrawler/Attacks/Radial/DAttackTargetVisualizationTwo.h"
+#include "OGBrawler/Attacks/Radial/RadialStaticData.h"
+#include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
 #include "OGBrawler/Presentation/PresentationOptions.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
+#include "OGSimulation/QueryGeometry.h"
 
+#include "glm/mat4x4.hpp"
 #include "glm/vec3.hpp"
 
+#include <concepts>
 #include <optional>
+#include <type_traits>
+#include <vector>
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
@@ -117,6 +124,32 @@ void visualizeBlockPrediction(float deltaTime, const std::optional<simulatableBr
         staticData.m_attackSimulationStaticData,
         (*attackSimState).get<dAttackRadialSimulation::State>(),
         (*attackSimState).get<dAttackGuardSimulation::State>());
+}
+
+template <typename RegistrarT>
+    requires std::same_as<std::invoke_result_t<RegistrarT&, const QueryVolumeDescriptor&>, std::optional<QueryVolumeId>>
+bool registerVizVolumes(std::optional<dAttackTargetVisualizationTwo::State>& target,
+    std::optional<dAttackAimVisualization::State>& aim,
+    std::optional<dAttackBlockPredictionVisualization::State>& blockPrediction,
+    const brawlerRadial::StaticDataSet& staticData, RegistrarT&& registrar)
+{
+    if (target.has_value())
+        return true;
+
+    QueryVolumeDescriptor targetVisDescriptor{
+        SphereGeometry{staticData.m_attackCircle.getOuterRadius() * 2.f},
+        collisionCategory::bodyAndGuard,
+        glm::mat4(1.f),
+        collisionCategory::queryRouting};
+
+    const std::optional<QueryVolumeId> targetVolume = registrar(targetVisDescriptor);
+    if (!targetVolume.has_value())
+        return false;
+    const std::vector<QueryVolumeId> targetVisualizationVolumeIds{*targetVolume};
+    target.emplace(targetVisualizationVolumeIds);
+    aim.emplace();
+    blockPrediction.emplace(targetVisualizationVolumeIds);
+    return true;
 }
 
 } // namespace brawlerRadial
