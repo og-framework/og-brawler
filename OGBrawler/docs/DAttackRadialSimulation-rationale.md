@@ -35,7 +35,8 @@ writes under the convention: tags plus doc entries, no prose in the header.
 ## 1. Includes and the attack-sequence id domain
 
 `InvalidAttackSequenceId`, `kHadoukenSequenceSentinel` and `isRealAttackSequence` live in
-`OGBrawler/Attack/DAttackSequenceId.h` (task 36). They are a value domain owned by neither sub-sim: the
+`OGBrawler/Attack/AttackId.h` (task 36 made it; og-brawler-feature-separation task A14
+renamed it). They are a value domain owned by neither sub-sim: the
 machine writes the ids, the radial consumes them and the visualizations gate on them.
 
 `glm/common.hpp` came in for the task-32 `glm::abs` site. That site moved to
@@ -511,7 +512,7 @@ keeps `setInitialConditions` from indexing the table with the sentinel, now a ch
 weapon a quarter turn about `idleAxis` at its own translation; it reads no sequence. `deactivate` calls it
 too, before it resets the id, so there the id is still the swing's. Until og-brawler-feature-separation
 task A1, `setIdlePose` opened with an unused `staticData.getAttackSequences()[state.currenSequenceId]`. On
-the idle branch that indexed the table with `InvalidAttackSequenceId` (`UINT_MAX`, `DAttackSequenceId.h`):
+the idle branch that indexed the table with `InvalidAttackSequenceId` (`UINT_MAX`, `AttackId.h`):
 an out-of-range `operator[]` on every idle tick, harmless only because the reference was never read
 (og-simulationscheduler-withjolt task 77, absorbed by A1). A1 saw a temporary `OG_CHECK` on that index
 fire in `[DAttack]` while the same check at both `deactivate` call sites stayed silent, then removed the

@@ -56,3 +56,41 @@ inline bool isRealAttackSequence(unsigned int id)
 	return id != InvalidAttackSequenceId
 		&& id != kHadoukenSequenceSentinel;
 }
+
+namespace brawlerAttack
+{
+
+struct AttackIdRange
+{
+	unsigned int first;
+	unsigned int count;
+
+	constexpr bool contains(unsigned int id) const
+	{
+		return id >= first && id - first < count;
+	}
+};
+
+constexpr bool disjoint(AttackIdRange a, AttackIdRange b)
+{
+	return a.count == 0u || b.count == 0u
+		|| (!a.contains(b.first) && !b.contains(a.first));
+}
+
+static_assert(AttackIdRange{ 0u, 5u }.contains(0u) && AttackIdRange{ 0u, 5u }.contains(4u)
+	&& !AttackIdRange{ 0u, 5u }.contains(5u) && !AttackIdRange{ 0u, 5u }.contains(InvalidAttackSequenceId)
+	&& AttackIdRange{ kHadoukenSequenceSentinel, 1u }.contains(kHadoukenSequenceSentinel)
+	&& !AttackIdRange{ kHadoukenSequenceSentinel, 1u }.contains(InvalidAttackSequenceId)
+	&& !AttackIdRange{ kHadoukenSequenceSentinel, 1u }.contains(0u),
+	"brawlerAttack::AttackIdRange::contains is the half-open [first, first + count), computed without forming "
+	"first + count, so a range ending at the top of the unsigned domain neither wraps nor reaches "
+	"InvalidAttackSequenceId");
+
+static_assert(disjoint(AttackIdRange{ 0u, 5u }, AttackIdRange{ 5u, 1u })
+	&& !disjoint(AttackIdRange{ 0u, 5u }, AttackIdRange{ 4u, 2u })
+	&& !disjoint(AttackIdRange{ 4u, 2u }, AttackIdRange{ 0u, 5u })
+	&& disjoint(AttackIdRange{ 0u, 5u }, AttackIdRange{ kHadoukenSequenceSentinel, 1u })
+	&& disjoint(AttackIdRange{ 0u, 0u }, AttackIdRange{ 0u, 5u }),
+	"brawlerAttack::disjoint is false exactly when two non-empty ranges share an id, in either argument order");
+
+} // namespace brawlerAttack

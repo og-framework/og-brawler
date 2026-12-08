@@ -10,7 +10,7 @@
 #include "glm/mat3x3.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
@@ -84,6 +84,16 @@ static_assert([] {
 	return true;
 }(), "a dAttackStateName exceeds ogblog::kMaxStringArgBytes; the OGBLOG_G clip check no longer bounds the [Machine.*] lines that print it");
 
+static_assert(brawlerAttack::disjoint(brawlerRadial::kAttackIds, brawlerProjectile::kAttackIds),
+	"the radial's and the projectile's attack ids overlap: State::m_activeAttackSequence would name two attacks, and "
+	"each feature's ownsAttackId would claim the other's");
+
+static_assert(brawlerRadial::kOtherAttackStarted == brawlerProjectile::kAttackIds.first
+	&& brawlerProjectile::kAttackIds.count == 1u,
+	"the pairing invariant (State::m_activeAttackSequence == the radial InitialConditions' activeAttackSequence on "
+	"every tick) needs the radial's 'other attack started' marker to carry the projectile's one id: integrate3 "
+	"writes the marker through brawlerRadial::onOtherStarted whenever the projectile starts");
+
 template <typename PhysicsAdapterType>
 void integrate3(float deltaTime,
 	const AllInput<PhysicsAdapterType>& input,
@@ -94,6 +104,7 @@ void integrate3(float deltaTime,
 {
 	const dAttackRadialSimulation::State& attackState = deps.external.get<dAttackRadialSimulation::State>();
 	dAttackRadialSimulation::InitialConditions& attackIntialConditions = deps.external.edit<dAttackRadialSimulation::InitialConditions>();
+	brawlerProjectileSimulation::InitialConditions& projectileIC = deps.external.edit<brawlerProjectileSimulation::InitialConditions>();
 	State& state = deps.owned.edit<State>();
 
 	state.m_timeInCurrentState += deltaTime;
@@ -114,21 +125,27 @@ void integrate3(float deltaTime,
 		state.m_hitReaction = inboundHit.reactionKind;
 		state.m_flinchDuration = inboundHit.flinchDuration;
 		state.m_activeAttackSequence = InvalidAttackSequenceId;
-		state.m_queuedAttackSequence = InvalidAttackSequenceId;
-		attackIntialConditions.activeAttackSequence = InvalidAttackSequenceId;
+		brawlerRadial::cancel(attackIntialConditions, state);
+		brawlerProjectile::cancel();
 	}
 
 	switch (state.m_currentState)
 	{
 	case DAttackState::Idle:
 	{
-		if (wantsProjectile(playerInput))
+		// ⛔G-11  docs/DAttackMachineSimulation-guards.md
+		if (brawlerProjectile::wantsStart(playerInput))
 		{
-			launchHadouken(deltaTime, input, deps, characterBindings, attackIntialConditions, state, ground);
+			brawlerProjectile::start(deltaTime, input, projectileIC, characterBindings, state, ground);
+			brawlerRadial::onOtherStarted(attackIntialConditions);
 			break;
 		}
 
-		startSwing(deltaTime, input, attackIntialConditions, state, ground);
+		if (brawlerRadial::wantsStart(playerInput))
+		{
+			if (brawlerRadial::start(deltaTime, input, attackIntialConditions, state, ground))
+				brawlerProjectile::onOtherStarted();
+		}
 
 		break;
 	}
@@ -139,35 +156,29 @@ void integrate3(float deltaTime,
 			OGBLOG_G("[Machine.transition] Attacking -> GuardFlinch (guard blocked)");
 			state.m_currentState = DAttackState::GuardFlinch; state.m_timeInCurrentState = 0.f;
 			state.m_activeAttackSequence = InvalidAttackSequenceId;
-			state.m_queuedAttackSequence = InvalidAttackSequenceId;
-			attackIntialConditions.activeAttackSequence = InvalidAttackSequenceId;
+			brawlerRadial::cancel(attackIntialConditions, state);
+			brawlerProjectile::cancel();
 		}
 
-		handleDualPress(deltaTime, input, attackIntialConditions, state, attackState, ground);
+		// ⛔G-09  docs/DAttackMachineSimulation-guards.md
+		const bool pressClaimedByAnotherAttack = brawlerProjectile::wantsStart(playerInput);
 
-		queueFollowUp(input, attackIntialConditions, state, attackState);
+		brawlerRadial::whileAttacking(deltaTime, input, attackIntialConditions, state, attackState, ground,
+			pressClaimedByAnotherAttack);
 
-		const bool hadoukenActive = state.m_activeAttackSequence == kHadoukenSequenceSentinel;
-		const bool inHadoukenCommitment =
-			hadoukenActive
-			&& state.m_timeInCurrentState < kHadoukenCommitmentSeconds;
+		if (brawlerProjectile::whileAttacking(deltaTime, input, projectileIC, characterBindings, state, ground))
+			brawlerRadial::onOtherStarted(attackIntialConditions);
 
-		if (hadoukenActive && !inHadoukenCommitment && wantsHeldProjectile(playerInput))
+		if (!brawlerProjectile::isBusy(state) && !brawlerRadial::isBusy(attackState))
 		{
-			launchHadouken(deltaTime, input, deps, characterBindings, attackIntialConditions, state, ground);
-		}
-		else if (!inHadoukenCommitment && attackState.currenSequenceId == InvalidAttackSequenceId)
-		{
-			if (state.m_queuedAttackSequence != InvalidAttackSequenceId)
-			{
-				chainQueuedSwing(deltaTime, input, attackIntialConditions, state, ground);
-			}
-			else
+			if (!brawlerProjectile::chain()
+				&& !brawlerRadial::chain(deltaTime, input, attackIntialConditions, state, ground))
 			{
 				OGBLOG_G("[Machine.transition] Attacking -> Idle (radial finished, no queued)");
 				state.m_activeAttackSequence = InvalidAttackSequenceId;
 				state.m_currentState = DAttackState::Idle; state.m_timeInCurrentState = 0.f;
-				attackIntialConditions.activeAttackSequence = InvalidAttackSequenceId;
+				brawlerRadial::cancel(attackIntialConditions, state);
+				brawlerProjectile::cancel();
 			}
 		}
 

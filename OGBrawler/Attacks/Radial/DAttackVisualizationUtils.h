@@ -10,7 +10,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
 #include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"

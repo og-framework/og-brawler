@@ -13,7 +13,7 @@
 #include "glm/common.hpp"
 #include <glm/gtc/quaternion.hpp>
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Guard/HoldGuard.h"
 #include "OGSimulation/SimulationDependencies.h"

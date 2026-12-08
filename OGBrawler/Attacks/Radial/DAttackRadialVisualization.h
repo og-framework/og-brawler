@@ -6,7 +6,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGSimulation/DMathUtil.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"

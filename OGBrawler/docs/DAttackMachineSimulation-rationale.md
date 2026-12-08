@@ -11,8 +11,17 @@ The narrative, the derivations and the provenance for the attack state machine: 
 `followUpSequenceFor` and its two follow-up ids, `followUpPressSequence`, `IntegrationUtils`,
 `swingTickCount`, `State`, `Dependencies`, `launchHadouken`, `integrate3` and `dAttackStateName`, and
 the history of the two legacy `integrate` variants og-brawler-feature-separation task A1 deleted (§11). The **prohibitions** are in
-`DAttackMachineSimulation-guards.md`; nothing here is a fence. Three sections carry a derivation id
-(`∴D-nn`) because a tag in the header points at them.
+`DAttackMachineSimulation-guards.md`; nothing here is a fence. Until og-brawler-feature-separation task A14
+three sections carried a derivation id (`∴D-nn`) because a tag in the header pointed at them; all three moved
+with their statements (§8.1, §8.2 and §15 are stubs now) and no section here carries a live id.
+
+⚠ **Since og-brawler-feature-separation task A14 (2026-12-08) this header is the core.** Tasks A13 and A14 moved the
+radial's and the projectile's parts into `Attacks/Radial/RadialMachine.h` and
+`Attacks/Projectile/ProjectileMachine.h`, each with its own docs pair, and `integrate3` asks them through eight
+hooks each (§18). The narrative below still describes the machine as one and stays here. Guard ids it names
+were this file's guards doc's; where they moved: G-03, G-05, G-06, G-07 and G-10 are
+`RadialMachine-guards.md` G-01 to G-05, G-08 is `ProjectileMachine-guards.md` G-01, and G-09's classify half is
+`RadialMachine-guards.md` G-06.
 
 **If this file and `DAttackMachineSimulation.h` disagree, the header is authoritative and this file is
 stale.** Fix this file.
@@ -115,8 +124,9 @@ rotation and `glm::mat3` of the composite swing frame. Since og-input-latency ta
 > an immediate normal swing. This minimum dwell (0.3 s ≈ 18 ticks at 60 Hz) keeps the
 > machine in Attacking for the projectile cast before the normal exit-to-Idle gate fires.
 
-**R0.** The sentinel `kHadoukenSequenceSentinel` is declared in `DAttackSequenceId.h`, which this header
-includes directly (and which the radial header includes too). It is not declared at file scope in
+**R0.** The sentinel `kHadoukenSequenceSentinel` is declared in `AttackId.h` (renamed by
+og-brawler-feature-separation task A14), which this header includes directly (and which
+the radial header includes too). It is not declared at file scope in
 `DAttackRadialSimulation.h`. The rest is true, and 0.3 s is exactly 18 ticks at 60 Hz by
 `swingTickCount`.
 
@@ -302,6 +312,10 @@ kHadoukenActionId || wantsHeldProjectile(playerInput)` (§6.4), and the launch i
 the classifier in `Idle`. That is what removes the forward swing the classifier gives a stick inside
 its backpedal cone (`dAttackDirection::kBackpedalConeHalfAngle`, 10°).
 
+⚠ **Since og-brawler-feature-separation task A14** the ordering has a tag. The `Idle` case asks `brawlerProjectile::wantsStart`
+(which is `wantsProjectile`) before `brawlerRadial::wantsStart`, and `break`s after a projectile start: the
+start precedence, guard **G-11**, pinned by `DAttack.StartPrecedence.HeldProjectilePressAtIdleLaunchesAndDoesNotSwing`.
+
 ⚠ **Since og-attackstatetransition-cleanup task 2** the two terms are one function,
 `wantsProjectile(playerInput)`, because the follow-up rule (§14) asks the same question: a press that
 is a projectile input is never a follow-up press. The `Idle` condition is unchanged in value.
@@ -337,6 +351,11 @@ Verified: `dAttackRadialSimulation::integrate` returns on the sentinel before it
 sequence table, after re-parenting the weapon to its owner, and it sets `currenSequenceId` to
 `InvalidAttackSequenceId`. It does not call `setIdlePose` on that path; "idle pose" means the weapon
 is not driven.
+
+⚠ **Since og-brawler-feature-separation task A14** the sentinel is written into the radial's initial conditions by
+`brawlerRadial::onOtherStarted` (it is `brawlerRadial::kOtherAttackStarted`), which `integrate3` calls right
+after `brawlerProjectile::start` and after a relaunch, on the same tick. `launchHadouken` no longer touches the
+radial (§18).
 
 ### 6.3 The commitment window
 
@@ -425,6 +444,11 @@ true, the machine fires again: `Attacking -> Attacking`, logged as
   on schedule (`DAttack.AttackTransitions.ProjectileBlockDoesNotFlinchShooter`).
 * **Movement.** The character stays in `Attacking` for the whole stream, so movement stays locked
   (`machineLocksMovement`), as it is for one projectile.
+* ⚠ **Since og-brawler-feature-separation task A14** the repeat and the exit are no longer one `if` / `else if`. The repeat is
+  `brawlerProjectile::whileAttacking`, and the exit runs when neither feature `isBusy`. A relaunch leaves the
+  projectile busy (its id, time 0), so the exit does not run on a repeat tick; without one,
+  `brawlerProjectile::isBusy` is the old `inHadoukenCommitment` and `brawlerRadial::isBusy` the old radial test, so
+  the exit's condition is the old `else if`'s (§18 has the case table).
 
 Pins: `DAttack.AttackTransitions.HeldBackAndAttack2RefiresProjectile` (7 shots, one every period,
 never a real sequence, end tick = shot tick + period) and `DAttack.AttackTransitions.ReleaseStopsFire`
@@ -511,47 +535,29 @@ any more, so a hit on a block tick stands, with its own reaction and dwell.
 The movement sub-simulation runs **last** in `SimulatableBrawler::integrate`, and the machine runs
 **first**, before the radial. Those two orders are what every derivation below rests on.
 
-### 8.1 The Hadouken entry: no `+ 1` ∴D-01
+### 8.1 The Hadouken entry — re-homed to `ProjectileMachine-rationale.md` §2 (og-brawler-feature-separation task A14)
 
-<!-- header lines 674-679 -->
-> [movement-sim task 84] WRITE SITE 2 of 3, and it has NO `+ 1`. There is no radial
-> here -- the sentinel makes the weapon early-return -- so there is no Invalid arriving
-> a tick late. The machine gates ITSELF on `m_timeInCurrentState < kHadoukenCommitment
-> Seconds`, accumulating `+= dt` from the 0 assigned on the line above with the same
-> `<` predicate swingTickCount replicates, and exits on the first tick the sum reaches
-> the window.
+### ∴D-01 — RETIRED by og-brawler-feature-separation task A14 (2026-12-08): the derivation moved to `ProjectileMachine-rationale.md` §2
 
-Derivation. The machine resets `m_timeInCurrentState` to 0 on the trigger tick T. It adds `dt` at the
-top of every later tick, and it holds `Attacking` while the sum is `< kHadoukenCommitmentSeconds`. So
-it leaves on the first tick where the sum reaches the window, which is
-`T + swingTickCount(kHadoukenCommitmentSeconds, dt)`. The radial set `currenSequenceId` to invalid on
-tick T already (§6.2), so nothing arrives a tick late and there is nothing to add.
-`DAttack.Integrate3.AttackEndTickMatchesTheFirstIdleTick` pins it (18 ticks at 60 Hz).
-⚠ Since og-attackstatetransition-cleanup tasks 4 and 6 that is 45 ticks (§15); the derivation does
-not depend on the length, and the case asserts the relation, not a count.
+**Was:** the derivation of the Hadouken's end tick, `currentTick + swingTickCount(kHadoukenCommitmentSeconds, deltaTime)`
+with no `+ 1`, the tag on that statement in `launchHadouken`.
 
-⚠ **Since og-attackstatetransition-cleanup task 1** the tagged statement is in `launchHadouken`, and
-the repeat (§6.5) is the third route to it, after the matcher's trigger and the held trigger. The
-derivation holds for the repeat unchanged: the repeat resets `m_timeInCurrentState` to 0 on its own
-shot tick T, and the radial was already invalid on T (the sentinel never left). So the next shot, or
-the exit, is on T + `swingTickCount(kHadoukenCommitmentSeconds, dt)`: the value written.
-`DAttack.AttackTransitions.HeldBackAndAttack2RefiresProjectile` pins the write on every shot, and
-`DAttack.AttackTransitions.ReleaseStopsFire` pins the exit after a repeat.
+**Why it retired.** Its subject moved. og-brawler-feature-separation task A13 moved `launchHadouken` into
+`Attacks/Projectile/ProjectileMachine.h` verbatim, with the tag; task A14 gave that header its docs pair and moved
+this section, verbatim after an R0 check, to `ProjectileMachine-rationale.md` §2, which carries that file's D-01.
+⛔ The number 1 is spent in this file.
 
-### 8.2 The `Idle` swing entry: the radial's deactivate tick plus one ∴D-02
+### 8.2 The `Idle` swing entry — re-homed to `RadialMachine-rationale.md` §2 (og-brawler-feature-separation task A14)
 
-<!-- header lines 708-711 -->
-> [movement-sim task 84] WRITE SITE 1 of 3. End tick = the radial's deactivate tick
-> + 1: the edge fires THIS tick (the radial resets its timer to 0 and then adds one
-> dt), it deactivates on `tick + swingTickCount`, and this machine -- which runs
-> BEFORE the radial -- sees that Invalid one tick later and exits then.
+### ∴D-02 — RETIRED by og-brawler-feature-separation task A14 (2026-12-08): the derivation moved to `RadialMachine-rationale.md` §2
 
-Derivation. On tick T the machine writes the new sequence into the radial's `InitialConditions`, and
-the radial, running later on the same tick, takes its edge: `setInitialConditions` resets
-`attackTimer` to 0 and the swing branch adds one `dt`. After k = `swingTickCount(getDuration(), dt)`
-additions, the radial's `<` test fails on tick T + k and it deactivates. The machine runs **before**
-the radial, so it first sees the invalid sequence on tick T + k + 1 and goes `Idle` then. That tick is
-the field's value.
+**Was:** the derivation of the swing's end tick, the radial's deactivate tick plus one, the tag on that statement
+in the `Idle` swing entry.
+
+**Why it retired.** Its subject moved. og-brawler-feature-separation task A13 moved the `Idle` swing entry into
+`Attacks/Radial/RadialMachine.h` verbatim, with the tag; task A14 made it `brawlerRadial::start` and moved this
+section, verbatim after an R0 check, to `RadialMachine-rationale.md` §2, which carries that file's D-01. §8.3's
+"§8.2" is that section now. ⛔ The number 2 is spent in this file.
 
 ### 8.3 The chain
 
@@ -758,7 +764,7 @@ Verified against the tree on 2026-09-23.
 
 | # | pre-conversion lines | the claim | what is true |
 |---|---|---|---|
-| 1 | 31-32 | the Hadouken sentinel lives at file scope in `DAttackRadialSimulation.h` | it is in `DAttackSequenceId.h` |
+| 1 | 31-32 | the Hadouken sentinel lives at file scope in `DAttackRadialSimulation.h` | it is in `AttackId.h` (renamed by og-brawler-feature-separation task A14) |
 | 2 | 40-41 | "T2 threads the real External; T1 gates on a false placeholder" | `integrate3` reads the real signal as a plain parameter; only the legacy variants keep the placeholder |
 | 3 | 41-42, 378, 514, 850 | `HitFlinch` dwells for `kHitFlinchDuration` | it dwells for `State::m_flinchDuration`, copied from the routed reaction |
 | 4 | 41 | the veto transitions `Idle`/`Attacking` → `HitFlinch` | `integrate3`'s veto fires from any state |
@@ -824,6 +830,11 @@ followUpPressSequence(playerInput))` when that is not `InvalidAttackSequenceId`.
   and the follow-up test then sees a queue and does nothing. Both buttons on a real swing past 0.3 s
   still give sequence 4.
 
+⚠ **Since og-brawler-feature-separation task A14** `followUpPressSequence` takes the claim as a parameter,
+`followUpPressSequence(playerInput, pressClaimedByAnotherAttack)`, and returns `InvalidAttackSequenceId` when it is
+true. `integrate3` computes it once per `Attacking` tick as `brawlerProjectile::wantsStart(playerInput)`, which is
+`wantsProjectile`, so the value is unchanged (guard **G-09**, now on that line).
+
 The log line keeps its shape, `[Machine.Attacking] queue seq=N (…,timer>0.3,ic=M)`. The button letter
 it used to print (`L` for 2, `R` for 3) is now both buttons' levels, `L=l R=r`, because the button no
 longer decides the sequence.
@@ -876,91 +887,17 @@ All in `AttackStateTransitionTest.cpp`, tags `[DAttack][AttackTransitions]`:
 
 ---
 
-## 15. The Hadouken commitment is the punish window (og-attackstatetransition-cleanup tasks 4 and 6) ∴D-03
+## 15. The Hadouken commitment — re-homed to `ProjectileMachine-rationale.md` §3 (og-brawler-feature-separation task A14)
 
-**The rulings.** A blocked projectile must not recoil its shooter (§7.2; guards §R, G-04). Instead
-every shot locks its shooter long enough for a blocker close by to punish it (user, 2026-10-03,
-task 4). Task 4 set `kHadoukenCommitmentSeconds` to 0.875 s (53 ticks), sized for a block at the 3 m edge
-of swing reach. The user then shortened it to `0.74167f`, 45 ticks (user, 2026-10-04, task 6), so the
-guaranteed punish now reaches a block within about 2 m. The cost: the rapid-fire stream (§6.5) fires
-one shot per 45 ticks, about 1.33 per second (it was one per 18 ticks before task 4).
+### ∴D-03 — RETIRED by og-brawler-feature-separation task A14 (2026-12-08): the derivation moved to `ProjectileMachine-rationale.md` §3
 
-**Derivation.** The lock must outlast, from the shot tick, the projectile's flight to the blocker, plus
-the blocker's reaction, its input delay and its swing up to the hit:
+**Was:** the derivation of `kHadoukenCommitmentSeconds` (45 ticks as the punish window: k + D_in + r + f), the
+rulings behind it, its pins, and what else the length drives.
 
-`commitment ticks ≥ k + D_in + r + f` = 24 + 6 + 10 + 5 = 45
-
-* **k = 24**, swing start to first hit on a target the blocker aims at. Hit detection registers a
-  target only while the weapon is in the authored segment that holds the target's direction, so k is
-  the start time of the segment holding the aim (local angle 0), counted with `swingTickCount`. For
-  the side swings (sequences 0 and 1) that segment starts at keyframe time 0.4 s: k = 24. For the
-  forward swing (sequence 4) it starts at 0.3 s: k = 18. The slower side swing binds. Distance
-  decides whether the swing reaches at all (0.9 to 3 m), never when it hits.
-* **D_in = 6**, the input delay. An input captured on tick c is applied on c plus the larger of the
-  session floor and the connection tier's delay (`ConnectionTierTable.h`, `ServerInputDelayQueue.h`).
-  The shipped floor is `RelayDelayFloorTicks=6` in `Config/DefaultEngine.ini`, so every player's
-  press lands 6 ticks late. It is a config value, not a sim constant: the pin names it as an
-  assumption and does not read the config.
-* **r = 10**, the reaction budget: 167 ms from seeing the block to pressing.
-* **f = 5**, the flight to the farthest block the lock guarantees. The shot spawns 0.6 m ahead of its
-  shooter and moves 8 m/s, 0.1333 m per tick. Its sphere (radius 0.4) meets the blocker's guard
-  sphere (radius 0.4, 0.3 m above the capsule centre) roughly 0.64 to 0.775 m before the blocker's
-  centre. So a block f ticks after the shot happens with the blocker at about
-  0.6 + 0.1333·f + (0.64 to 0.775) m: for f = 5, 1.9 to 2.0 m.
-
-The numbers k, D_in and the flight formula come from og-attackstatetransition-cleanup task 3's
-research (its §5 and §6). r is the user's choice (task 3's option B: 40 ticks from the block). The
-total, 45, is the user's (task 6). f = 5 is the lead's split of it, keeping k, D_in and r; the user
-may revise it.
-
-**Beyond 2 m the reaction budget shrinks.** Each tick of flight past 5 comes out of r: a side-swing
-punish needs r ≤ 15 − f ticks, a forward-swing punish r ≤ 21 − f. At the 3 m edge of swing reach
-(f = 13) that leaves 2 ticks for a side swing and 8 for a forward swing: possible only when the
-blocker presses before it sees the block. Beyond about 3 m a blocker standing still cannot reach the
-shooter, whatever the lock.
-
-**The literal is a half tick.** 45 ticks exactly would be 45/60 = 0.75 s. A literal on a tick
-boundary can come out one tick off under float accumulation: 0.3 = 18/60 gives 18 only because the
-float sum overshoots. `0.74167f` is 44.5/60 to within a few microseconds and sits half a tick from
-both neighbours, so `swingTickCount` returns 45 at `dt` = `1.f / 60.f` and at the engine's fixed step
-0.016667. `DAttack.AttackTransitions.CommitmentIs45Ticks` pins it: one shot holds `Attacking` for
-exactly 45 ticks at both `dt` values, its end tick is shot tick + 45, and the rapid-fire period is 45.
-
-**The pin.** `DAttack.AttackTransitions.CommitmentLeavesThePunishWindow` computes k from the shipped
-`StaticData` with no physics: for sequences 0, 1 and 4, the segment that holds local angle 0
-(`DAttackRadialSequence::getAttackSegment`), its start keyframe's time
-(`DAttackRadialSequence::getAttackPointTime`), counted with `swingTickCount`. It takes the slowest k
-and checks the commitment against k + 6 + 10 + 5 at both `dt` values. It measures k = 24, 24 and 18.
-The sum is met exactly (45 ≥ 45), with no slack: a commitment one tick shorter (`0.725f`, 44 ticks)
-fails it, and so does a side-swing wind-up one tick longer. Retuning a swing's keyframes, or this
-constant, re-runs the sum.
-
-**What else the length drives.** The same constant is the D-01 end tick (§8.1), so the movement lock
-of a shot lasts 45 ticks; the rapid-fire period (§6.5); and the exit to `Idle` after a single shot.
-
-**Independent of the projectile lifetime.** `brawlerProjectileSimulation::StaticData::maxLifetime` is
-0.875 s (a slot lives 53 ticks). One is how long the shooter is locked, the other how far the shot
-flies. They are different values, and neither may be derived from the other. With the lock shorter
-than the lifetime, two of a stream's shots are in flight at once for 8 ticks (§6.5).
-
-**Range.** Only blocks within about 2 m are guaranteed punishable ("Beyond 2 m" above). Task 3's
-research found blocks happening out to about 8 m, and put the eight blocks in its PIE logs at an
-estimated 3.1 to 4.6 m. A blocker beyond swing reach cannot close the gap in time, and no reach fix
-is planned (user, 2026-10-03).
-
-**No combo after a projectile hit (user, 2026-10-04).** A point-blank projectile HIT does not leave
-its shooter time to land a side swing before the target's 0.65 s stun (`m_projectileHitReaction`,
-hand-authored) ends. Brawler-movement-simulation task 87 chose the 0.65 s for that combo, when the
-lock was 0.3 s. The swing connects 19 ticks after the shooter goes `Idle`: with the shot on tick 1
-and a lock of L ticks, on tick L + 20. The stun is over on tick 41, so the combo needs L ≤ 20. With
-the 45-tick lock the shooter is `Idle` on tick 46 and its swing connects on tick 65, 24 ticks late
-(measured by task 6 with the retired rig; with 53 ticks it was tick 73, 32 late). The user dropped
-the combo under task 4 and kept the 0.65 s stun. The case that pinned the combo,
-HitRouting.ProjectilePointBlankFollowUpWindow, lost its follow-up half; its shot-only half is now
-`HitRouting.ProjectilePointBlankHitStunsOnce`. No test asserts that the combo is impossible: the two
-numbers that rule it out are pinned absolutely instead
-(`DAttack.AttackTransitions.CommitmentIs45Ticks`, and the 0.65 line in
-`HitRouting.ProjectileHitStunsInPlace`). Bringing the combo back means re-choosing one of them.
+**Why it retired.** Its subject moved. og-brawler-feature-separation task A13 moved `kHadoukenCommitmentSeconds`
+into `Attacks/Projectile/ProjectileMachine.h` verbatim, with the tag; task A14 moved this section, verbatim after
+an R0 check, to `ProjectileMachine-rationale.md` §3, which carries that file's D-02. Every "§15" in this file and
+in the test docs names that section now. ⛔ The number 3 is spent in this file.
 
 ---
 
@@ -1120,3 +1057,54 @@ Until og-ground-aligned-attacks task 10 the initiative's compile-time knob was o
 sample was `kUp` in any case and no value the machine wrote changed; since the flip the sample is the
 walkable ground's face normal, and off flat ground the swing frame and the launch follow it. Task 14
 deleted the knob.
+
+
+---
+
+## 18. The core and its two features (og-brawler-feature-separation task A14)
+
+**The shape.** `integrate3` keeps every transition that is not one attack's: the inbound-hit veto, the guard-block
+recoil, the exit to `Idle`, the flinch dwells. Each attack answers eight hooks (`RadialMachine-rationale.md` §1,
+`ProjectileMachine-rationale.md` §1). The core never reads an attack's id range or initial conditions except through
+them, and never passes one attack's state to the other.
+
+| where | the core's calls, in order |
+|---|---|
+| inbound hit | log, `HitFlinch`, time 0, the hit's reaction and dwell, active id `InvalidAttackSequenceId`; then `brawlerRadial::cancel`, `brawlerProjectile::cancel` |
+| `Idle` | if `brawlerProjectile::wantsStart`: `brawlerProjectile::start`, `brawlerRadial::onOtherStarted`, `break`; else if `brawlerRadial::wantsStart`: `brawlerRadial::start`, and if it started `brawlerProjectile::onOtherStarted` |
+| `Attacking`, guard block | log, `GuardFlinch`, time 0, active id invalid, each `cancel`; no `break` (the rest of the case runs, as before) |
+| `Attacking` | `pressClaimedByAnotherAttack = brawlerProjectile::wantsStart` (G-09); `brawlerRadial::whileAttacking`; if `brawlerProjectile::whileAttacking` relaunched, `brawlerRadial::onOtherStarted`; if neither `isBusy`: `brawlerProjectile::chain`, else `brawlerRadial::chain`, else the exit to `Idle` (log, active id invalid, `Idle`, time 0, each `cancel`) |
+
+**The start precedence** is the order of the two `wantsStart` tests (G-11, §6.1).
+
+**The exit is the old one.** Before A14 it was `if (repeat) relaunch; else if (!inHadoukenCommitment && radial idle)
+{ chain or Idle }`. Now `isBusy` is asked after `whileAttacking`:
+
+| relaunch | radial busy | queued | before | after |
+|---|---|---|---|---|
+| yes | any | any | relaunch; the `else if` is skipped | relaunch; `brawlerProjectile::isBusy` is true (its id, time 0): no exit |
+| no | yes | any | the `else if` is false (radial not idle) | `brawlerRadial::isBusy` is true: no exit |
+| no | no | yes | chain, unless in the commitment | `brawlerProjectile::isBusy` is the commitment test; if false, `brawlerProjectile::chain` is false and `brawlerRadial::chain` chains |
+| no | no | no | `Idle`, unless in the commitment | as before, then `Idle` |
+
+Without a relaunch nothing between the old commitment test and the new `isBusy` writes the state they read, so the two
+read the same values.
+
+**What changed in write order.** Only between independent fields, and every changed field is compared every tick by the
+machine differential (`MachineDifferentialTest-rationale.md`):
+* A projectile start or relaunch writes the radial's initial conditions after the machine `State` and the spawn
+  request, not between them (`ProjectileMachine-rationale.md` §1). Neither is read in between.
+* The exit to `Idle` also clears the queue now (`brawlerRadial::cancel`). The queue is already invalid there: the exit
+  runs only when `brawlerRadial::chain` found nothing queued.
+* The hit and guard-block cancels keep their order: active id, queue, the radial's initial conditions.
+
+**The ids.** `AttackId.h` (the shared id domain, renamed by A14) adds `brawlerAttack::AttackIdRange`
+and `brawlerAttack::disjoint`, with `static_assert`s on both. Two `static_assert`s in this header hold the pairing of the
+features' ids: the radial's `{ 0, 5 }` and the projectile's `{ kHadoukenSequenceSentinel, 1 }` are disjoint, and
+`brawlerRadial::kOtherAttackStarted` is the projectile's one id, so `State::m_activeAttackSequence` and the radial's
+`InitialConditions::activeAttackSequence` still agree on every tick (the differential's pairing invariant). No id value
+changed.
+
+**Pins.** `DAttack.StartPrecedence.HeldProjectilePressAtIdleLaunchesAndDoesNotSwing` and
+`DAttack.StartPrecedence.GuardBlockWhileTheRadialIsIdleFallsThroughToIdle` (`StartPrecedenceTest-rationale.md`), both
+written and seen green on the code before A14; and the machine differential, bit-equal in both loops.

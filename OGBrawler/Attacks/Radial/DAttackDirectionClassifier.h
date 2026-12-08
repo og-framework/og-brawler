@@ -44,7 +44,8 @@
 #include "glm/exponential.hpp"
 #include "glm/ext/scalar_constants.hpp"
 
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attack/MoveMagnitude.h"
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulation/SimTrig.h"
 
@@ -56,9 +57,6 @@ inline constexpr float kForwardConeHalfAngle = glm::pi<float>() / 6.f;    // 30 
 
 // Half-width of the BACKPEDAL region, measured from dead-behind (pi).
 inline constexpr float kBackpedalConeHalfAngle = glm::pi<float>() / 18.f; // 10 degrees
-
-// Movement magnitude below which there is no meaningful direction to classify.
-inline constexpr float kMoveMagnitudeEpsilon = 0.00001f;
 
 // Attack sequence ids. The left/right labelling follows the existing convention in
 // dAttackVisualizationUtils and dAttackAimVisualization: a NEGATIVE signed angle

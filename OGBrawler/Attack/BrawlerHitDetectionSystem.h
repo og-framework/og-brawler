@@ -27,7 +27,7 @@
 #include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/Movement/MovementQueries.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/SimCharacterId.h"
 #include "glm/vec2.hpp"

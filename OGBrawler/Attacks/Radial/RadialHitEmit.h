@@ -12,7 +12,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attack/HitDirection.h"
 #include "OGBrawler/Movement/MovementQueries.h"

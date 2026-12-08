@@ -1,14 +1,14 @@
 #pragma once
 // SPDX-License-Identifier: BUSL-1.1
+// docs/ProjectileMachine-rationale.md · docs/ProjectileMachine-guards.md
 
 #include "glm/vec3.hpp"
 #include "glm/geometric.hpp"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/DAttackMachineTypes.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/MoveMagnitude.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileMotions.h"
-// temporary (A13): wantsHeldProjectile reads the radial classifier's dAttackDirection::kMoveMagnitudeEpsilon (G-08); A14 removes this include
-#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
@@ -18,7 +18,7 @@
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulation/SurfaceFrame.h"
 
-// ∴D-03  docs/DAttackMachineSimulation-rationale.md
+// ∴D-02  docs/ProjectileMachine-rationale.md
 static constexpr float kHadoukenCommitmentSeconds = 0.74167f;
 
 #include "OGSimulation/CompilerControl.h"
@@ -29,7 +29,7 @@ namespace dAttackMachineSimulation
 
 inline bool wantsHeldProjectile(const PlayerInputView& playerInput)
 {
-	// ⛔G-08  docs/DAttackMachineSimulation-guards.md
+	// ⛔G-01  docs/ProjectileMachine-guards.md
 	return playerInput.attackRight
 		&& inputSequence::stickMatchesStep(playerInput.moveDirectionWorld, playerInput.aimDirection,
 			kBackShortcutStep, dAttackDirection::kMoveMagnitudeEpsilon);
@@ -44,17 +44,14 @@ inline bool wantsProjectile(const PlayerInputView& playerInput)
 template <typename PhysicsAdapterType>
 void launchHadouken(float deltaTime,
 	const AllInput<PhysicsAdapterType>& input,
-	Dependencies& deps,
+	brawlerProjectileSimulation::InitialConditions& projectileIC,
 	const simulatableBrawler::CharacterBindings& characterBindings,
-	dAttackRadialSimulation::InitialConditions& attackIntialConditions,
 	State& state,
 	const brawlerGround::GroundSample& ground)
 {
 	const PlayerInputView& playerInput = input.getPlayerInput();
 	const DAttackState fromState = state.m_currentState;
 
-	brawlerProjectileSimulation::InitialConditions& projectileIC =
-		deps.external.edit<brawlerProjectileSimulation::InitialConditions>();
 	const brawlerProjectileSimulation::StaticData& projSD =
 		input.getIntegrationUtils().getProjectileStaticData();
 	const glm::vec3 parentPosition = glm::vec3(
@@ -74,12 +71,11 @@ void launchHadouken(float deltaTime,
 	projectileIC.spawnDir = launchDir;
 
 	state.m_activeAttackSequence = kHadoukenSequenceSentinel;
-	attackIntialConditions.activeAttackSequence = kHadoukenSequenceSentinel;
 	state.m_currentState = DAttackState::Attacking;
 	state.m_timeInCurrentState = 0.f;
 
 	const uint32_t currentTick = input.getIntegrationUtils().getCurrentTick();
-	// ∴D-01  docs/DAttackMachineSimulation-rationale.md
+	// ∴D-01  docs/ProjectileMachine-rationale.md
 	state.m_attackEndTick =
 		currentTick + swingTickCount(kHadoukenCommitmentSeconds, deltaTime);
 	OG_CHECK(state.m_attackEndTick > currentTick,
@@ -101,5 +97,74 @@ void launchHadouken(float deltaTime,
 }
 
 } // namespace dAttackMachineSimulation
+
+namespace brawlerProjectile
+{
+
+inline constexpr brawlerAttack::AttackIdRange kAttackIds{ kHadoukenSequenceSentinel, 1u };
+
+constexpr bool ownsAttackId(unsigned int id)
+{
+	return kAttackIds.contains(id);
+}
+
+inline bool wantsStart(const dAttackMachineSimulation::PlayerInputView& playerInput)
+{
+	return dAttackMachineSimulation::wantsProjectile(playerInput);
+}
+
+template <typename PhysicsAdapterType>
+bool start(float deltaTime,
+	const dAttackMachineSimulation::AllInput<PhysicsAdapterType>& input,
+	brawlerProjectileSimulation::InitialConditions& projectileIC,
+	const simulatableBrawler::CharacterBindings& characterBindings,
+	dAttackMachineSimulation::State& state,
+	const brawlerGround::GroundSample& ground)
+{
+	dAttackMachineSimulation::launchHadouken(deltaTime, input, projectileIC, characterBindings, state, ground);
+	return true;
+}
+
+inline void onOtherStarted()
+{
+}
+
+template <typename PhysicsAdapterType>
+bool whileAttacking(float deltaTime,
+	const dAttackMachineSimulation::AllInput<PhysicsAdapterType>& input,
+	brawlerProjectileSimulation::InitialConditions& projectileIC,
+	const simulatableBrawler::CharacterBindings& characterBindings,
+	dAttackMachineSimulation::State& state,
+	const brawlerGround::GroundSample& ground)
+{
+	const bool hadoukenActive = ownsAttackId(state.m_activeAttackSequence);
+	const bool inHadoukenCommitment =
+		hadoukenActive
+		&& state.m_timeInCurrentState < kHadoukenCommitmentSeconds;
+
+	if (hadoukenActive && !inHadoukenCommitment && dAttackMachineSimulation::wantsHeldProjectile(input.getPlayerInput()))
+	{
+		return start(deltaTime, input, projectileIC, characterBindings, state, ground);
+	}
+
+	return false;
+}
+
+inline bool isBusy(const dAttackMachineSimulation::State& state)
+{
+	return ownsAttackId(state.m_activeAttackSequence)
+		&& state.m_timeInCurrentState < kHadoukenCommitmentSeconds;
+}
+
+inline bool chain()
+{
+	return false;
+}
+
+inline void cancel()
+{
+}
+
+} // namespace brawlerProjectile
 
 OGSIM_OPTIMIZE_ON
