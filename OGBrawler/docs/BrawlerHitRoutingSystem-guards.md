@@ -131,7 +131,7 @@ stale reaction field is read by the next hit that does not overwrite it. Measure
 
 ## G-04 — Branch 2 routes the per-TICK signal, never the per-SWING ledger
 
-**Tag site:** `RadialHitEmit.h`, on `for (const auto& hit : radialDerived.getHitsThisTick())`,
+**Tag site:** `RadialHitReport.h`, on `for (const auto& hit : radialDerived.getHitsThisTick())`,
 branch 2.
 
 **The fence, verbatim:**
@@ -177,7 +177,7 @@ this site and G-17 keeps its own edit.
 
 ## G-05 — The knockback direction is the swing tangent WITH the away-from-attacker fallback
 
-**Tag site:** `RadialHitEmit.h`, on the `resolveHitReaction(…)` call in branch 2, whose
+**Tag site:** `RadialHitReport.h`, on the `resolveHitReaction(…)` call in branch 2, whose
 third argument is `normalisedXY(hit.swingTangent, directionAwayFromAttacker(*attackerPtr, *target))`.
 
 **The fence, verbatim:**
@@ -221,7 +221,7 @@ with a planted vertical tangent. Measured by poison (task 29, the real header sw
 
 ## G-06 — "Already flinching" means `HitFlinch` only
 
-**Tag site:** `ProjectileHitEmit.h`, on `const bool targetFlinching = …;`, branch 3.
+**Tag site:** `ProjectileHitReport.h`, on `const bool targetFlinching = …;`, branch 3.
 
 **The fence, verbatim:**
 
@@ -250,7 +250,7 @@ Measured by poison (task 29, the real header swapped in, LLT rebuilt, `[@og]` ru
 
 ## G-07 — Branch 5 COPIES the guard block onto the slice; the detector never writes it
 
-**Tag site:** `RadialHitEmit.h`, on the write
+**Tag site:** `RadialHitReport.h`, on the write
 `attackerPtr->editAllState().editDerivedState().edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;`
 inside branch 5.
 
@@ -279,7 +279,7 @@ the tag (clause E) → `yes`; deletion → `yes`.
 
 ## G-08 — The 3-D direction falls back on the tangent's GROUND-PLANE length, never its 3-D length
 
-**Tag site:** `RadialHitEmit.h`, on the `return glm::dot(xy, xy) > 0.f ? glm::normalize(swingTangent) : simFrame::compose(…)`
+**Tag site:** `RadialHitReport.h`, on the `return glm::dot(xy, xy) > 0.f ? glm::normalize(swingTangent) : simFrame::compose(…)`
 statement in `meleeDirectionWorld` (og-ground-aligned-attacks task 9, design §3.6).
 
 **The prohibition.** ⛔ Key the fallback on `xy = simFrame::planar(swingTangent)`, the same test

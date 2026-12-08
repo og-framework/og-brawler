@@ -20,10 +20,10 @@ Both weapons call it, and neither weapon's header includes the other's:
 
 | caller | header |
 |---|---|
-| `brawlerRadial::attackerAimXY` | `RadialHitEmit.h` |
-| `brawlerRadial::directionAwayFromAttacker` | `RadialHitEmit.h` |
-| `brawlerRadial::routeMeleeHits`, for the `hitDirectionXY` of a melee hit | `RadialHitEmit.h` |
-| `brawlerProjectile::routeProjectileHits`, for the `hitDirectionXY` of a projectile hit | `ProjectileHitEmit.h` |
+| `brawlerRadial::attackerAimXY` | `RadialHitReport.h` |
+| `brawlerRadial::directionAwayFromAttacker` | `RadialHitReport.h` |
+| `brawlerRadial::routeMeleeHits`, for the `hitDirectionXY` of a melee hit | `RadialHitReport.h` |
+| `brawlerProjectile::routeProjectileHits`, for the `hitDirectionXY` of a projectile hit | `ProjectileHitReport.h` |
 
 The fallbacks they pass:
 - `attackerAimXY` and the projectile pass the chart's forward, `(1, 0)`;

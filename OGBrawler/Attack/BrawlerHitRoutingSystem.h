@@ -26,8 +26,8 @@
 #include "glm/common.hpp"
 #include "glm/gtc/matrix_transform.hpp"
 #include "OGSimulation/SimTrig.h"
-#include "OGBrawler/Attacks/Radial/RadialHitEmit.h"
-#include "OGBrawler/Attacks/Projectile/ProjectileHitEmit.h"
+#include "OGBrawler/Attacks/Radial/RadialHitReport.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
 
 namespace brawlerHitRouting
 {

@@ -918,7 +918,7 @@ aim rotation axis (the second bullet).
   renamed it. Task 26 made `simFrame::kTurnAxis` `+Y` and kept this axis's value, built with
   `simFrame::withHeight(glm::vec3(0.f), -1.f)` so its zeros stay `+0`. A `static_assert` after the
   declaration pins those bits (`simFrameDetail::sameBits` against `glm::vec3(0.f, -1.f, 0.f)`), and so do
-  the same assertions after the two other copies of this axis, in `RadialHitEmit.h`'s
+  the same assertions after the two other copies of this axis, in `RadialHitReport.h`'s
   `attackerAimRotation` (in `attackerAimXY` until og-ground-aligned-attacks task 9) and in `DAttackGuardSimulation.h`'s `integrate`. Measured by the task 26 rework:
   `simFrame::kTurnAxis` at any of the three, `-simFrame::kUp` here and `simFrame::kUp * -1.f` in the guard
   sub-simulation each fail to compile (error C2338).
