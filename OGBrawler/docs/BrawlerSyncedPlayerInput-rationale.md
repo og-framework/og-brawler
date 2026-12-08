@@ -2,8 +2,9 @@
 # `BrawlerSyncedPlayerInput.h` — rationale
 
 Companion to `OGBrawler/BrawlerSyncedPlayerInput.h`. Its guards doc,
-`BrawlerSyncedPlayerInput-guards.md`, holds no live entry since og-syncedInput-rework task 4: both
-prohibitions are `static_assert`s (§5).
+`BrawlerSyncedPlayerInput-guards.md`, held no live entry from og-syncedInput-rework task 4 to
+og-brawler-feature-separation task A19: both prohibitions of the struct are `static_assert`s (§5). Since A19 it holds
+G-03, on the hold-guard bit constant (§9).
 
 ## 1. What the struct is
 
@@ -202,3 +203,23 @@ count that fits one packet. Read the current numbers there.
 
 The same file asserts, at namespace scope, that `simulatableBrawler::PlayerInput` is this type (§3).
 `InputViewSpecTest.cpp` pins every sub-simulation's `from()` against the packer's arguments.
+
+## 9. The hold-guard bit constant
+
+`kInputFlagHoldGuard` (bit 0 of `flags`) and the `static_assert` that pins its value are declared in this header, in
+namespace `brawlerMovementSimulation`, since og-brawler-feature-separation task A19 (2026-12-08). Until then both were in
+`BrawlerMovementSimulation.h`. They moved verbatim: the name and the namespace are kept, so the code and the tests that
+spell `brawlerMovementSimulation::kInputFlagHoldGuard` compile unchanged, and the value is `1u << 0` before and after.
+Guard G-03 (`BrawlerSyncedPlayerInput-guards.md`, until A19 `BrawlerMovementSimulation-guards.md` G-05) moved with it.
+
+**Who uses it.** `simulatableBrawler::makeSimPlayerInput` (`BrawlerInputPackaging.h`) writes it, with the only OR in the
+tree. `brawlerGuard::rootsCharacter` (`GuardSeam.h`) reads it; `SimulatableBrawler::integrate` asks `rootsCharacter` once
+per tick and passes the answer to the movement simulation as `rooted` (`MovementDirective-rationale.md` §3). The
+movement simulation itself no longer names the bit.
+
+**Why here and not in the writer's header.** The initiative's design put the constant in `BrawlerInputPackaging.h`, its
+writer. That header includes `SimulatableBrawlerTypes.h`, so the guard seam, which must reach the constant, would have
+included the whole brawler types header through it. This header is the byte's own: the guard seam and the movement
+simulation already included it directly, and the writer through `SimulatableBrawlerTypes.h`, so the move added no
+include to any of them. The initiative's lead had ruled
+this header as the fallback for exactly that case.

@@ -158,7 +158,7 @@ poison (task 17): widening the angle to four times the middle section turns
 since task 20b (OQ17 (b)) it does so for every guard, a flat one included
 (`HoldGuard-rationale.md` §5 since A5); the clamp, `simTrig::acos` and half-angle test follow the
 projection. This prohibition covers the projection too: it is not replaced by `wouldGuardBlock`, and the
-half-angle argument stays. Re-measured at task 20b with the same poison (four times the middle section):
+half angle stays (since A5 there is no argument at the site: `brawlerGuard::respond` passes it). Re-measured at task 20b with the same poison (four times the middle section):
 `BrawlerProjectile.DamageOnGuardSide` goes from a hit to a block, `REQUIRE( state.slots[0].endReason == 2u )`
 with expansion `4 == 2`. Task 20b turned that case's shot pi/4 to the guard's side in the horizontal plane:
 its old shot was pitched pi/4, and since OQ17 (b) a facing guard blocks a pitched shot.

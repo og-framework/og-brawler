@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: brawlerMovement::kInputFlagHoldGuard -- a RETIRED token -- og-brawler-feature-separation task A19 deleted this re-export from MovementQueries.h; the prose records its history -->
 # `GuardSeam.h` — rationale
 
 Source: `OGBrawler/Guard/GuardSeam.h`. This file has no guards document: nothing in the header carries a `⛔` tag.
@@ -17,14 +18,17 @@ kind's.
 | `brawlerGuard::poseOf` | the guard-transform reads `physics.getBodyTransform(hit.bodyId)` in `BrawlerHitDetectionSystem.h` and the projectile pass, and the block-prediction visualization's game-thread read | the reader's transform of the body, and `surfaceFrame::surfaceUpOf` of it |
 | `brawlerGuard::vizPoseOf` | the guard transform `DAttackTargetVisualizationTwo.h` built from the guard state, and the copy in `dAttackVisualizationUtils::guardBodyUp` | `glm::translate` by the state's body position times `glm::mat4_cast` of its rotation, and its up |
 | `brawlerGuard::respond` | the two predicates' call sites | a `Swing` asks `hold::wouldGuardBlock` with its lane; a `Missile` asks `hold::projectileGuardBlocks` with `arcsOf().middle` |
-| `brawlerGuard::rootsCharacter` | nothing yet: the movement simulation keeps its own hold-guard bit test (`BrawlerMovementSimulation.h`) until the movement directive (A19) | that test's expression, `(flags & kInputFlagHoldGuard) != 0u`; no product caller |
+| `brawlerGuard::rootsCharacter` | since og-brawler-feature-separation task A19, the movement simulation's own hold-guard bit test, `(input.getPlayerInput().flags & kInputFlagHoldGuard) != 0u` in its `integrate` | that test's expression, `(flags & kInputFlagHoldGuard) != 0u`; its one product caller is `SimulatableBrawler::integrate`, which passes the answer to movement as `rooted` (`MovementDirective-rationale.md` §3) |
 
 `arcsOf`, `ringRadiusOf` and `raised` are declared in `HoldGuard.h`, which this header includes (`HoldGuard-rationale.md`
 §2 says why).
 
-`rootsCharacter` reads the bit as `brawlerMovement::kInputFlagHoldGuard`, through `MovementQueries.h`, since
-og-brawler-feature-separation task A6 (`MovementQueries-rationale.md` §6). Until then this header included
-`BrawlerMovementSimulation.h` for that one constant.
+`rootsCharacter` reads the bit as `brawlerMovementSimulation::kInputFlagHoldGuard`, declared since
+og-brawler-feature-separation task A19 in `BrawlerSyncedPlayerInput.h`, the flags byte's own header, which this header
+includes for the input type anyway (`BrawlerSyncedPlayerInput-rationale.md` §9). Until A6 this header included
+`BrawlerMovementSimulation.h` for that one constant; from A6 to A19 it included `MovementQueries.h`, which re-exported it
+as `brawlerMovement::kInputFlagHoldGuard`. Since A19 the header includes no movement header, and of the movement's
+headers it reaches only the leaf `MovementRootQuery.h`, through the attack machine's header.
 
 ## 2. Bit-exact with what it replaced
 
@@ -64,7 +68,8 @@ none is blocked, while ids 0, 1 and 4 are blocked at some of the same headings.
 * Under `OGBrawler/Attack/` and `OGBrawler/Attacks/`, `dAttackGuardSimulation::` appears only as the type of the guard
   state a visualization hands to `vizPoseOf`, directly or through `dAttackVisualizationUtils::guardBodyUp` and
   `dAttackVisualizationUtils::aimIndicatorUp`.
-* Movement names nothing of the guard. `rootsCharacter` is here for the movement directive (A19).
+* Movement names nothing of the guard. `SimulatableBrawler::integrate` asks `rootsCharacter` and hands movement a `bool`
+  (since A19, `MovementDirective-rationale.md` §3).
 
 ## 6. Not built
 

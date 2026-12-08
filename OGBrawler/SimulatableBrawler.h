@@ -9,6 +9,7 @@
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Movement/MovementQueries.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGSimulation/SimulationTimeContext.h"
 #include "OGSimulation/SimulationDependencies.h"
@@ -119,6 +120,7 @@ void SimulatableBrawler::integrate(
     // ground it is kUp (og-ground-aligned-attacks task 14 retired the compile-time knob).
     const brawlerGround::GroundSample ground = brawlerMovement::attackGroundOf(
         state.get<brawlerMovementSimulation::State>(), staticData.m_movementStaticData, movementBindings, queryAdapter);
+    const bool rooted = brawlerGuard::rootsCharacter(input);
 
     {
         auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(state);
@@ -222,7 +224,8 @@ void SimulatableBrawler::integrate(
                 movementInput, movementUtils),
             staticData.m_movementStaticData, deps,
             movementBindings, derivedState.edit<brawlerMovementSimulation::DerivedState>(),
-            derivedState.get<brawlerInboundHit::DerivedState>());
+            derivedState.get<brawlerInboundHit::DerivedState>(),
+            rooted);
     }
 }
 

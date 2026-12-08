@@ -87,7 +87,7 @@ it, so the live count is `11 + this list`:
 
 | id | added by | site |
 |---|---|---|
-| `G-22` | task 27 | the two machine predicates that read `State::m_hitReaction` |
+| `G-22` | task 27 | the two machine predicates that read `State::m_hitReaction`. **RE-HOMED by og-brawler-feature-separation task A19 (§R)** |
 | `G-23` | task 27 | step 3’s dispatch — `committed` is tested before `frozen` |
 | `G-24` | task 84 | step 3’s `locked` branch — the guarded end-tick subtraction |
 | `G-25` | og-ground-aligned-attacks task 4 | `sampleAttackGround`’s sweep — the sample comes from the State it is given |
@@ -100,7 +100,10 @@ it, so the live count is `11 + this list`:
 | `G-32` | og-ground-aligned-attacks task 35 | `redirectsIntoFace`’s `return` — a landing, a `Lip` and a body above its hover are never redirected, except on a hit tick above the hover, and `previous` comes from `State::flags` |
 
 **Retired after the census:** G-07 (census row T3-17) and G-27, both by og-ground-aligned-attacks task 37 with
-the Legacy support law (§R). **Live guards today: 20.**
+the Legacy support law (§R).
+**Re-homed after the census:** G-05 (census row T3-14) and G-22, both by og-brawler-feature-separation task A19,
+each with its statement, to `BrawlerSyncedPlayerInput-guards.md` G-03 and `MovementDirective-guards.md` G-01 (§R).
+**Live guards today: 18.**
 
 ---
 
@@ -232,46 +235,6 @@ the pre-conversion file, unaltered.
 this and seven sibling forbidden edits and compiles clean, exit 0). An absence of an ACTION is
 not expressible. ⭐ Contrast T3-16 / T3-25, absences of a MEMBER, which **are** — both
 retired into a build break (§R, G-16 and G-17).
-
----
-
-## G-05 — A bit constant must be READ, not only written
-
-**Tag site:** `BrawlerMovementSimulation.h`, immediately above `inline constexpr uint8_t kInputFlagHoldGuard`.
-
-⚠ **Re-sited by og-syncedInput-rework task 4 (2026-10-03).** The tag stood immediately above
-`class PlayerInput`, the movement input slice whose `flags` byte held the bit. Task 4 deleted that
-class (the byte is `simulatableBrawler::SyncedPlayerInput::flags` since task 3) and moved the tag to
-the input bit constant, where the next one will be typed (comment rule §9.3: move a tag to the site
-where its edit is typed). The prohibition is unchanged.
-
-**Was must-never-move:** `T3-14`. **Taxonomy clause:** F1a + F5c.
-
-**The fence, verbatim — these are the bytes it occupied in the header (lines 782-787 of the
-pre-conversion file):**
-
-```
-// ⛔ AND A BIT CONSTANT MUST BE **READ**, NOT ONLY WRITTEN. The State-side `kFlagHasCommand`
-// below was defined, written in three places and read NOWHERE, because an off-wire `bool`
-// twin was quietly doing the real work; it took task 50 to notice and repair it. A flag whose
-// only consumer is its own writer is a wire byte that buys nothing — a fact the wire asserts
-// and nothing checks. `kInputFlagHoldGuard`'s reader is step 1's `frozen` gate in `integrate`
-// below, the single place this input is consumed, and it is named as the reader there.
-```
-
-**What breaks if it moves.** Generalises a defect the tree actually paid for: a bit written in three places and read nowhere. The prohibition belongs beside the bit constants, which is where the next one will be added.
-
-⚠ **R0, and it is flagged rather than silently repaired.** The last sentence of the fence
-above says `kInputFlagHoldGuard`’s reader is *“the single place this input is
-consumed”*. Measured 2026-09-11, the constant is READ at **six** sites outside this header
-— four in `MakeSimPlayerInputFlagsTest.cpp`, two in `SimulatableBrawlerTest.cpp`. The claim
-survives only on the narrow reading *“consumed as input, in production code”*, which is
-true: step 1’s `frozen` gate is the one line that turns bit 0 into behaviour.
-
-⛔ The fence is quoted **verbatim and uncorrected** — extraction is a move, not a rewrite.
-⭐ The corrected wording is in `BrawlerMovementSimulation-rationale.md` §13 (note R0-09), which also
-records that the symmetrical WRITER claim in `BrawlerInputPackaging.h` was found false by task
-66 and deleted by task 74: **the same defect shape, in the sibling file, days earlier.**
 
 ---
 
@@ -439,40 +402,6 @@ PLACEMENT has no expression: both placements compile.
 
 ---
 
-## G-22 — `m_hitReaction` is meaningless outside `HitFlinch`
-
-**Tag site:** `BrawlerMovementSimulation.h`, immediately above
-`inline bool machineFreezesMovement(const dAttackMachineSimulation::State& machineState)` — the
-FIRST of the two sibling predicates that read the byte. **One tag, one entry, two sites**: the
-prohibition is the same sentence at both, and splitting it would have put two ids on one idea.
-The second site is `machineLaunchesMovement`, directly below.
-
-**Added by:** task 27, 2026-09-12. Not part of task 68’s conversion census.
-
-> ⛔ **NEVER TEST `m_hitReaction` WITHOUT TESTING `m_currentState == DAttackState::HitFlinch`
-> IN THE SAME EXPRESSION.** The byte is written ONLY by the hit veto, on entry, and it is never
-> cleared on exit — outside `HitFlinch` it is the STALE kind of the last hit this character
-> took, and it is read by nothing.
-
-**What breaks if it moves.** `HitReactionKind::Stun` is 0, so a character that has never been hit
-reads `Stun` and a `machineFreezesMovement` shortened to `m_hitReaction == Stun` would freeze
-**every idle character in the game** — a total-failure mode that no slope, wall or replay case
-would be needed to notice. The other direction is the quiet one: a character that took a knockback
-an hour ago still reads `Knockback`, so a `committed` test shortened the same way would suspend the
-movement model and hold whatever velocity the body had, permanently. ⭐ The pair is written as
-two whole predicates, each spelling the state test out again, rather than as one shared boolean
-local: a local can be read without the test that produced it, and a predicate cannot.
-
-⚠ **It does not convert to a `static_assert`.** The claim is about what a runtime byte MEANS in
-a state the compiler cannot see. What the compiler does pin, in `OGBrawler/Attack/HitReaction.h`, is the
-half that is expressible: `Stun == 0`, so a default-constructed `State` — which is exactly what
-`injectCorrectionState` reads a correction into — reads as the pre-task-27 behaviour.
-
-✅ **Re-verified 2026-09-12:** the only writer of `m_hitReaction` is the inbound-hit veto in
-`dAttackMachineSimulation::integrate3`; the only readers are the two predicates this tag sits on.
-
----
-
 ## G-23 — `committed` is tested BEFORE `frozen`, and the order is the rule
 
 **Tag site:** `BrawlerMovementSimulation.h`, on step 3’s `if (committed)` in `integrate`.
@@ -537,8 +466,12 @@ asserts the frozen bit is set while the body is still sliding.
 ## G-24 — The end-tick subtraction is guarded, and the guard IS the stop
 
 **Tag site:** `BrawlerMovementSimulation.h`, on the line above
-`const uint32_t remaining = (machineState.m_attackEndTick > tick) ? … : 1u;` in step 3’s
+`const uint32_t remaining = (directive.attackEndTick > tick) ? … : 1u;` in step 3’s
 `locked` branch.
+⚠ **Since og-brawler-feature-separation task A19 (2026-12-08)** the operand is `directive.attackEndTick`, the
+movement directive's copy of `machineState.m_attackEndTick` (`MovementDirective-rationale.md`): the same `uint32_t`
+wire value, read on the same tick. The quote below names the machine's field, as it was written; the prohibition is
+unchanged.
 
 **Added by:** task 84, 2026-09-20. Not part of task 68’s conversion census.
 
@@ -958,8 +891,9 @@ because the rows retired before the conversion ran. They exist so each fence’s
 at a stable address instead of surviving only in version control, and so this file records **why**
 each one is not a tag.
 
-⚠ **G-07 and G-27, at the end of this section, are the exception.** Both were live tags until
-og-ground-aligned-attacks task 37 deleted their sites with the Legacy support law.
+⚠ **G-07, G-27, G-05 and G-22, at the end of this section, are the exception.** G-07 and G-27 were live tags until
+og-ground-aligned-attacks task 37 deleted their sites with the Legacy support law. G-05 and G-22 were live tags until
+og-brawler-feature-separation task A19 moved their statements, with their tags, into other headers.
 
 ### G-12 — RETIRED, converted to a compile-time check
 
@@ -1421,6 +1355,26 @@ plane the rule tests. `integrate`'s step 2 reads the predicate (guard G-26).
 `SupportLaw::Legacy`'s only (the shipped law until task 36). `SupportLaw::V2` writes through `writesKnockbackVelocityV2`, which has no flat rule
 by design (`BrawlerMovementSimulation-rationale.md` §34): the prohibition above stands for Legacy until the
 initiative's task 37 retires it.
+
+### G-05 — RETIRED (og-brawler-feature-separation task A19, 2026-12-08): moved to `BrawlerSyncedPlayerInput-guards.md` G-03
+
+**Was:** *A bit constant must be READ, not only written*, immediately above `inline constexpr uint8_t kInputFlagHoldGuard`.
+Census row T3-14.
+
+**Why it retired.** Its statement left this header. A19 moved `kInputFlagHoldGuard` and its `static_assert`, with the
+tag, verbatim into `BrawlerSyncedPlayerInput.h` (name and namespace `brawlerMovementSimulation` kept), and moved this
+entry, verbatim after an R0 check, to `BrawlerSyncedPlayerInput-guards.md` as G-03; the tag there now names that
+doc. Movement no longer reads the bit: `integrate` takes `rooted`, which `SimulatableBrawler::integrate` gets from
+`brawlerGuard::rootsCharacter` (`MovementDirective-rationale.md`). ⛔ The number 5 is spent here.
+
+### G-22 — RETIRED (og-brawler-feature-separation task A19, 2026-12-08): moved to `MovementDirective-guards.md` G-01
+
+**Was:** *`m_hitReaction` is meaningless outside `HitFlinch`*, on `machineFreezesMovement` and `machineLaunchesMovement`.
+
+**Why it retired.** Its statements left this header. A19 moved the three machine predicates verbatim, with their names,
+their namespace and the tag, into `Character/MovementDirective.h`, whose `brawlerCharacter::directiveOf` movement now
+calls once per tick, and moved this entry, verbatim after an R0 check, to `MovementDirective-guards.md` as G-01; the
+tag there now names that doc. ⛔ The number 22 is spent here.
 
 ---
 

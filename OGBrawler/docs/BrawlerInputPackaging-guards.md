@@ -31,7 +31,8 @@ of ignoring it, and nothing else.
 
 ⚠ **This file is not the source of truth for any VALUE.** The neutral aim lives in
 `SyncedPlayerInput::zero()` (`BrawlerSyncedPlayerInput.h`) since og-syncedInput-rework task 3;
-the flag constants live in `BrawlerMovementSimulation.h`. Where a
+the flag constants live in `BrawlerSyncedPlayerInput.h` since og-brawler-feature-separation task A19
+(`BrawlerMovementSimulation.h` before). Where a
 value appears below it is there to make an argument readable.
 
 ⭐ **The must-never-move list is re-founded on these ids** (`CommentExtractionRule_v2.md`

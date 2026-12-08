@@ -398,6 +398,8 @@ teleports; never unconditionally per tick.
 >   `simulatableBrawler::SyncedPlayerInput::flags`, the bit constant `kInputFlagHoldGuard` is still
 >   declared in this header (guard G-05 stands on it), and this sub-sim reads the byte through its
 >   own `brawlerMovementSimulation::PlayerInputView`.
+>   *(Since og-brawler-feature-separation task A19 the constant is declared in `BrawlerSyncedPlayerInput.h`, with G-05
+>   re-homed as that doc's G-03, and this sub-sim no longer reads the bit: §13.)*
 
 ---
 
@@ -1125,6 +1127,14 @@ walkable, else `kWorldUp`; the movement visualization's probe-sphere reconstruct
 
 ## 13. `PlayerInput` — the input flags byte
 
+⭐ **[og-brawler-feature-separation task A19, 2026-12-08] WHERE THE BIT IS NOW.** `kInputFlagHoldGuard` and its
+`static_assert` moved verbatim, name and namespace kept, to `BrawlerSyncedPlayerInput.h`, the flags byte's own header
+(`BrawlerSyncedPlayerInput-rationale.md` §9), and guard G-05 went with them as `BrawlerSyncedPlayerInput-guards.md` G-03
+(§R of this header's guards doc). This sub-simulation no longer reads the bit: `integrate` takes a `bool rooted`, which
+`SimulatableBrawler::integrate` gets from `brawlerGuard::rootsCharacter`, and step 1's `frozen` is the movement
+directive's `frozen` (`MovementDirective-rationale.md`). Every present-tense "this header" and "step 1 reads the bit"
+below is the state before A19.
+
 > ### R0-23 — the type this section describes is DELETED since og-syncedInput-rework task 4 (2026-10-03)
 >
 > ⛔ Every quote below describes `brawlerMovementSimulation`'s own `PlayerInput`, and R0-21 says
@@ -1613,6 +1623,15 @@ unchanged, and the bit-identity case pins it against a frozen copy of them (`leg
 
 ## 20. `machineFreezesMovement`
 
+⭐ **[og-brawler-feature-separation task A19, 2026-12-08] WHERE THE PREDICATES ARE NOW.** `machineFreezesMovement`,
+`machineLaunchesMovement` and `machineLocksMovement` moved verbatim, with their names and their namespace, to
+`Character/MovementDirective.h`, which this header includes. Guard G-22 went with the pair as
+`MovementDirective-guards.md` G-01. `integrate` no longer calls them: it calls `brawlerCharacter::directiveOf` once
+and reads the directive's `frozen`, `launched` (its local `committed`) and `locked`, which are these predicates' values
+(`MovementDirective-rationale.md`). What follows is their history, and still describes them. ⚠ `DAttackState` is
+declared in `Attack/DAttackMachineTypes.h` since og-brawler-feature-separation task A13, not in
+`DAttackMachineSimulation.h` as R0-11 below and the task-62 note say.
+
 > ### R0-11 — UNRESOLVABLE — and it misreads at the site
 >
 > ⚠ *"Behaviour is identical: the same two enumerators, in the same order."* compares
@@ -1939,6 +1958,14 @@ one place in the file that needs it early.
 > YET: `DAttackState` is {Attacking, Idle, GuardFlinch, HitFlinch} today. The external
 > dependency that will carry them is already declared and already resolved above, so
 > those tasks add their enumerator, their branch in step 3 and nothing else here.
+
+⭐ **[og-brawler-feature-separation task A19, 2026-12-08] Steps 1 and 3 read the movement directive.** Their three
+locals are now `const bool frozen = directive.frozen;`, `const bool committed = directive.launched;` and
+`const bool locked = directive.locked;`, where `directive` is `brawlerCharacter::directiveOf` of the machine's `State`
+and `rooted`, `integrate`'s last parameter (`MovementDirective-rationale.md`). Each field is the predicate the
+paragraphs below name, of the same machine `State`; `frozen` is `rooted ||` the freeze predicate, in the old order. The
+bit is read one call up, by `brawlerGuard::rootsCharacter` in `SimulatableBrawler::integrate`, so the step-1 quote above
+("IS READ HERE") and R0-13's "the bit is READ here" describe the code before A19.
 
 ⭐⭐ **TASK 27 LANDED, AND IT DID NOT ADD AN ENUMERATOR — 2026-09-12.** The paragraph above
 predicted the shape and got it half right. `committed` is now

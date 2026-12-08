@@ -124,7 +124,8 @@ dependent names. **Task 62 deleted both workarounds** and moved the struct to th
 `machineFreezesMovement` is no longer a template at all — its definition in
 `BrawlerMovementSimulation.h` now opens `inline bool machineFreezesMovement(const
 dAttackMachineSimulation::State&)`, and `inline` became *required* the moment it stopped being a
-template. `integrate` **is still a function template**, on its two adapter types
+template. *(Since og-brawler-feature-separation task A19 that definition, unchanged, is in
+`Character/MovementDirective.h`.)* `integrate` **is still a function template**, on its two adapter types
 (`template <typename PhysicsBodyAdapterType, typename SpatialQueryAdapterType>`), which is
 unrelated to this history. The
 pre-conversion header said "Both templates are gone now", and a reader who checked found a

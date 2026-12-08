@@ -12,7 +12,6 @@
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/Guard/HoldGuard.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
-#include "OGBrawler/Movement/MovementQueries.h"
 
 #include "OGSimulation/CompilerControl.h"
 OGSIM_OPTIMIZE_OFF
@@ -72,7 +71,7 @@ inline GuardOutcome respond(const GuardPose& pose, const Threat& threat)
 
 inline bool rootsCharacter(const simulatableBrawler::SyncedPlayerInput& input)
 {
-	return (input.flags & brawlerMovement::kInputFlagHoldGuard) != 0u;
+	return (input.flags & brawlerMovementSimulation::kInputFlagHoldGuard) != 0u;
 }
 
 } // namespace brawlerGuard

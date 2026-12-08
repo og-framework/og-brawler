@@ -55,7 +55,7 @@ The include order decides it:
 | `arcsOf().outer` = `static_cast<float>(glm::pi<float>() * 0.5)` | `0x3FC90FDB` | the radial's `outerShieldAngle`, a double product narrowed on initialisation; both target visualizations' copies |
 | `ringRadiusOf()` = `0.9f` | `0x3F666666` | the projectile static data's inner-circle radius field, fed the brawler attack circle's inner radius (`0.9f`, `SimulatableBrawlerTypes.h`) |
 
-* **One spelling each.** Before A5 the middle arc was spelled in four places and the outer in three, and nothing checked
+* **One spelling each.** Before A5 the middle arc was spelled in five places and the outer in three, and nothing checked
   that they agreed. `GuardSeam.ArcAndRingBitsArePinned` pins all three values' bits.
 * **The outer arc's spelling.** `glm::half_pi<float>()` is the same float; `1.5707963f` is `0x3FC90FDA`, one ulp below,
   and fails the pin (A5's seen-failing arm).
@@ -133,7 +133,8 @@ sections; this one length-guards the forward and clamps the dot product. User ru
 move it unchanged, and unify the two in Backlog task 22 (`BrawlerProjectileHitDetection-guards.md` G-06). The pins are
 `BrawlerProjectile.BlockOnGuardFront`, `DamageOnGuardBack`, `DamageOnGuardSide` and
 `BlockIndicatorAtInnerCircle`, whose assertions did not change; only their helper now runs this
-pass before `integrate`. *(og-ground-aligned-attacks task 20b: `DamageOnGuardSide`'s shot was pitched pi/4
+pass before `integrate`. (A5 then re-pinned one of them: `BlockIndicatorAtInnerCircle`'s marker x, −1 → −0.9, the
+guard's ring, §3.) *(og-ground-aligned-attacks task 20b: `DamageOnGuardSide`'s shot was pitched pi/4
 in the vertical plane, in the Z-up frame it was written in and in the Y-up one. Since OQ17 (b) below a
 facing guard blocks a pitched shot, so the case now turns its shot pi/4 to the guard's side in the
 horizontal plane; its assertions did not change.)*

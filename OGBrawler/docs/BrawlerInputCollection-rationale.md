@@ -109,7 +109,9 @@ the aim it had.
 
 `makeSimPlayerInput` turns the resolved bool into `brawlerMovementSimulation::kInputFlagHoldGuard`, bit 0 of the input
 flags byte, which rides every input on the wire; step 1's `frozen` gate in `brawlerMovementSimulation::integrate` is its
-only reader (movement-sim tasks 14 and 15). The bit is a client-resolved freeze request, not the raw button:
+only reader (movement-sim tasks 14 and 15). *(Since og-brawler-feature-separation task A19 the reader is
+`brawlerGuard::rootsCharacter`, which `SimulatableBrawler::integrate` asks once per tick; it hands the answer to that
+gate as `rooted`.)* The bit is a client-resolved freeze request, not the raw button:
 `dInput::stickRouting::guardFreezeRequested` keeps it only while the guard is held and either the scheme's own move (the
 move `routeSticks` returns with the move-stick-feeds-aim fallback off) or the routed move is shorter than the move deadzone
 (og-brawler-3rdControllerMode task 5). Guard plus a move walks; guard alone roots; in AimRelativeSwapped, guard plus the

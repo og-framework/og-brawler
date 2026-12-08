@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: brawlerMovement::kInputFlagHoldGuard -- a RETIRED token -- og-brawler-feature-separation task A19 deleted this re-export from this header; the prose records its history -->
 # `MovementQueries.h` — rationale
 
 Source: `OGBrawler/Movement/MovementQueries.h`. This file has no guards document: nothing in the header carries a `⛔` tag.
@@ -20,7 +21,6 @@ before A6, the same expression, so every caller gets the bits it got before (§2
 | `brawlerMovement::attackGroundOf(state, sd, bindings, query)` | the call `brawlerMovementSimulation::sampleAttackGround(state, sd, bindings, query)` in `SimulatableBrawler::integrate` | the composite, once per tick before the machine (`BrawlerGroundFrame-rationale.md`) |
 | `brawlerMovement::rootTransformOf(bindings, physics)` | `physics.getBodyTransform(characterBindings.capsuleBodyId)` in `dAttackMachineSimulation::launchHadouken` | the projectile's launch; declared in `MovementRootQuery.h` (§4) |
 | `brawlerMovement::desiredPlanarVelocity` | a using-declaration of `brawlerMovementSimulation::desiredPlanarVelocity` | the movement's own free branch calls the original (§5) |
-| `brawlerMovement::kInputFlagHoldGuard` | a using-declaration of `brawlerMovementSimulation::kInputFlagHoldGuard` | `brawlerGuard::rootsCharacter` (§6) |
 
 `brawlerMovement::TargetCapsule` holds `radius` and `halfHeight`, where `halfHeight` is the total half height including the
 caps (the paragraph "The capsule" in `BrawlerHitDetectionSystem-rationale.md`). It was declared in `brawlerHitDetection` until
@@ -70,8 +70,11 @@ the name, so the attacks have one namespace to read.
 
 ## 6. The hold-guard bit
 
-`kInputFlagHoldGuard` is input vocabulary that the movement simulation declares today. The guard seam's `rootsCharacter`
-tests it, and `GuardSeam.h` included the whole movement simulation for that one constant. Since A6 it includes this
-header and spells the bit `brawlerMovement::kInputFlagHoldGuard`, so no guard file names `brawlerMovementSimulation`.
-The bit's value and its home are unchanged (`BrawlerMovementSimulation-guards.md` G-05). The initiative's task A19 moves
-the bit to the input packaging, its writer.
+From A6 to og-brawler-feature-separation task A19 this header re-exported `kInputFlagHoldGuard` as
+`brawlerMovement::kInputFlagHoldGuard`, for one user: the guard seam's `rootsCharacter`. Before A6 `GuardSeam.h` included
+the whole movement simulation for that one constant; from A6 it included this header instead.
+
+A19 moved the constant and its `static_assert` to `BrawlerSyncedPlayerInput.h`, the flags byte's own header, keeping the
+name and the namespace `brawlerMovementSimulation` (`BrawlerSyncedPlayerInput-rationale.md` §9). `GuardSeam.h` reaches it
+there and spells it `brawlerMovementSimulation::kInputFlagHoldGuard`, so nothing used the re-export any more, and A19
+deleted it. The value did not change.

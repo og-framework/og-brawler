@@ -16,7 +16,6 @@ namespace brawlerMovement
 {
 
 using brawlerMovementSimulation::desiredPlanarVelocity;
-using brawlerMovementSimulation::kInputFlagHoldGuard;
 
 struct TargetCapsule
 {

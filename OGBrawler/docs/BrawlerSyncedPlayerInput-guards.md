@@ -6,6 +6,8 @@ id**. In the header, a single line `// ⛔G-nn` sits exactly where the wrong edi
 
 **Since og-syncedInput-rework task 4 (2026-10-03) this header has no live guard.** Both entries
 became `static_assert`s at the foot of the header and are in [§R](#r-retired-ids).
+**Since og-brawler-feature-separation task A19 (2026-12-08) it has one again:** G-03, on the hold-guard bit
+constant, which A19 moved here from `BrawlerMovementSimulation.h` with its entry (that doc's G-05).
 
 **If this file and `BrawlerSyncedPlayerInput.h` disagree, the header is authoritative and this file
 is stale.** Fix this file. Do not soften the header to match it.
@@ -26,6 +28,74 @@ prohibitions of three predecessor entries on the per-sub-simulation input types 
 replaces on the wire: `DAttackRadialSimulation-guards.md` G-01 and G-02, and
 `DAttackMachineSimulation-guards.md` G-01, including those entries' R0 corrections. Task 4 deleted
 those types and retired the three predecessor ids, and retired both entries here in the same change.
+og-brawler-feature-separation task A19 re-homed G-03 here verbatim (the note at the end of the entry).
+
+---
+
+## G-03 — A bit constant must be READ, not only written
+
+**Tag site:** `BrawlerSyncedPlayerInput.h`, immediately above `inline constexpr uint8_t kInputFlagHoldGuard`, in namespace `brawlerMovementSimulation`.
+
+⚠ **Re-sited by og-syncedInput-rework task 4 (2026-10-03).** The tag stood immediately above
+`class PlayerInput`, the movement input slice whose `flags` byte held the bit. Task 4 deleted that
+class (the byte is `simulatableBrawler::SyncedPlayerInput::flags` since task 3) and moved the tag to
+the input bit constant, where the next one will be typed (comment rule §9.3: move a tag to the site
+where its edit is typed). The prohibition is unchanged.
+
+**Was must-never-move:** `T3-14`. **Taxonomy clause:** F1a + F5c.
+
+**The fence, verbatim — these are the bytes it occupied in the header (lines 782-787 of the
+pre-conversion file):**
+
+```
+// ⛔ AND A BIT CONSTANT MUST BE **READ**, NOT ONLY WRITTEN. The State-side `kFlagHasCommand`
+// below was defined, written in three places and read NOWHERE, because an off-wire `bool`
+// twin was quietly doing the real work; it took task 50 to notice and repair it. A flag whose
+// only consumer is its own writer is a wire byte that buys nothing — a fact the wire asserts
+// and nothing checks. `kInputFlagHoldGuard`'s reader is step 1's `frozen` gate in `integrate`
+// below, the single place this input is consumed, and it is named as the reader there.
+```
+
+**What breaks if it moves.** Generalises a defect the tree actually paid for: a bit written in three places and read nowhere. The prohibition belongs beside the bit constants, which is where the next one will be added.
+
+⚠ **R0, and it is flagged rather than silently repaired.** The last sentence of the fence
+above says `kInputFlagHoldGuard`’s reader is *“the single place this input is
+consumed”*. Measured 2026-09-11, the constant is READ at **six** sites outside this header
+— four in `MakeSimPlayerInputFlagsTest.cpp`, two in `SimulatableBrawlerTest.cpp`. The claim
+survives only on the narrow reading *“consumed as input, in production code”*, which is
+true: step 1’s `frozen` gate is the one line that turns bit 0 into behaviour.
+
+⛔ The fence is quoted **verbatim and uncorrected** — extraction is a move, not a rewrite.
+⭐ The corrected wording is in `BrawlerMovementSimulation-rationale.md` §13 (note R0-09), which also
+records that the symmetrical WRITER claim in `BrawlerInputPackaging.h` was found false by task
+66 and deleted by task 74: **the same defect shape, in the sibling file, days earlier.**
+
+**Re-homed (og-brawler-feature-separation task A19, 2026-12-08).** Until A19 this entry was
+`BrawlerMovementSimulation-guards.md` G-05. A19 moved its tagged statement, `kInputFlagHoldGuard` and its
+`static_assert`, verbatim into this header (keeping the name and the namespace `brawlerMovementSimulation`), and
+moved the entry here verbatim, with only its id and its Tag site's file changed, after an R0 check of every sentence
+against the tree. "This header" in the paragraphs above is `BrawlerMovementSimulation.h`, the header they were
+written in. What the check found:
+
+* ⛔ **The fence's last sentence is FALSE since A19, and stays verbatim** (extraction is a move). Step 1's `frozen`
+  gate in `brawlerMovementSimulation::integrate` no longer reads the bit. The one production line that reads it is
+  `brawlerGuard::rootsCharacter` (`GuardSeam.h`), and its one product caller is `SimulatableBrawler::integrate`, which
+  hands the result to movement as the `rooted` argument; step 1's `frozen` is `rooted` OR the machine's freeze
+  (`MovementDirective-rationale.md`). The bit is therefore still read, and the property the prohibition protects
+  (a written bit has a reader) holds: the reader moved one call up.
+* The R0 paragraph's measurement (*"six sites outside this header"*, 2026-09-11) is history. On 2026-12-08 the
+  constant is named on 33 lines of 14 files in og-brawler-tests (one of them a comment), plus
+  `MovementDirectiveTest.cpp`, which A19 added; `SimulatableBrawlerTest.cpp` no longer names it. In og-brawler it is
+  named by its declaration and `static_assert`, by the writer (`BrawlerInputPackaging.h`, the only OR), by
+  `rootsCharacter`, and in one comment in `GameInputMapping.cpp`.
+* "Beside the bit constants, which is where the next one will be added" still holds: the constant now sits beside the
+  flags byte it names, in the byte's own header.
+* **Why this header and not the writer's** (`BrawlerInputPackaging.h`, which the initiative's roles design named):
+  that header includes `SimulatableBrawlerTypes.h`, so `GuardSeam.h`, which must reach the constant, would have
+  included the whole brawler types header. The initiative's lead had ruled this header as the fallback for exactly
+  that case (`BrawlerSyncedPlayerInput-rationale.md` §9).
+* The pointer to `BrawlerMovementSimulation-rationale.md` §13 (note R0-09) still resolves; §13 records the move.
+
 
 ---
 

@@ -21,7 +21,7 @@ hard gate on that join in both directions; a fence filed here has no site and no
 
 ⛔ **This file is not the source of truth for any VALUE.** The neutral aim lives in
 `SyncedPlayerInput::zero()` (`BrawlerSyncedPlayerInput.h`); the flag constants live in
-`BrawlerMovementSimulation.h`. Where a value
+`BrawlerSyncedPlayerInput.h` too, since og-brawler-feature-separation task A19 (`BrawlerMovementSimulation.h` before). Where a value
 appears below it is there to make an argument readable.
 
 **Read alongside:** `BrawlerInputPackaging-guards.md` — the prohibitions, by id.
@@ -340,7 +340,8 @@ The *reason the recipe is that short*: the signature does not change, so callers
 edit at all (`{}` already value-initialises the new field to its neutral `false`), and callers that
 do name it (`{.<name> = true}`). Adding a flag is therefore a two-line change in one file plus one
 constant in `BrawlerMovementSimulation.h` — and that property is the entire return on task 52's
-aggregate.
+aggregate. *(Since og-brawler-feature-separation task A19 the constant goes in `BrawlerSyncedPlayerInput.h`, beside
+`kInputFlagHoldGuard`.)*
 
 ⚠ Until task 66, step 2 of that recipe told the reader to write a bare `|=` — the exact form
 guard **G-12** forbids, and not the form the shipped line takes. The copy quoted above is the

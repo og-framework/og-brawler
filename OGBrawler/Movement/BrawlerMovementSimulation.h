@@ -27,6 +27,7 @@
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Character/MovementDirective.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
@@ -284,15 +285,6 @@ struct PlayerInputView
     }
 };
 
-// ⛔G-05  docs/BrawlerMovementSimulation-guards.md
-inline constexpr uint8_t kInputFlagHoldGuard = 1u << 0;
-
-static_assert(kInputFlagHoldGuard == (1u << 0),
-    "simulatableBrawler::SyncedPlayerInput::flags - bit 0 is holdGuard, and it is ON THE "
-    "RELAYED INPUT RING. Moving it desynchronises every peer that has not shipped the same "
-    "edit. Bits 1-7 are UNASSIGNED: no reader decodes them and the packer writes them as 0. "
-    "Was the same assertion on the deleted movement input slice's flags byte.");
-
 template <typename PhysicsBodyAdapterType, typename SpatialQueryAdapterType>
 class IntegrationUtils
 {
@@ -474,25 +466,6 @@ inline VelocityChannels decomposeVelocity(const glm::vec3& velocity,
 
     return VelocityChannels{ glm::vec2(glm::dot(velocity, vxUp) / det, glm::dot(velocity, upxU) / det),
                              glm::dot(velocity, uxV) / det };
-}
-
-// ⛔G-22  docs/BrawlerMovementSimulation-guards.md
-inline bool machineFreezesMovement(const dAttackMachineSimulation::State& machineState)
-{
-    return (machineState.m_currentState == DAttackState::HitFlinch
-                && machineState.m_hitReaction == HitReactionKind::Stun)
-        || machineState.m_currentState == DAttackState::GuardFlinch;
-}
-
-inline bool machineLaunchesMovement(const dAttackMachineSimulation::State& machineState)
-{
-    return machineState.m_currentState == DAttackState::HitFlinch
-        && machineState.m_hitReaction == HitReactionKind::Knockback;
-}
-
-inline bool machineLocksMovement(const dAttackMachineSimulation::State& machineState)
-{
-    return machineState.m_currentState == DAttackState::Attacking;
 }
 
 inline glm::vec2 computeDesiredVelocityUV_ContinuousAccelBrake(
@@ -757,7 +730,8 @@ void integrate(float deltaSeconds,
     Dependencies deps,
     const RuntimeBindings& bindings,
     DerivedState& derivedState,
-    const brawlerInboundHit::DerivedState& inboundHit)
+    const brawlerInboundHit::DerivedState& inboundHit,
+    bool rooted)
 {
     auto& utils   = input.getIntegrationUtils();
     auto& physics = utils.getPhysicsAdapter();
@@ -814,15 +788,14 @@ void integrate(float deltaSeconds,
             sd.rideHeight, sd.snapDistance);
     }
 
-    const dAttackMachineSimulation::State& machineState =
-        deps.external.get<dAttackMachineSimulation::State>();
+    const brawlerCharacter::MovementDirective directive = brawlerCharacter::directiveOf(
+        deps.external.get<dAttackMachineSimulation::State>(), rooted);
 
-    const bool frozen = (input.getPlayerInput().flags & kInputFlagHoldGuard) != 0u
-        || machineFreezesMovement(machineState);
+    const bool frozen = directive.frozen;
 
-    const bool committed = machineLaunchesMovement(machineState);
+    const bool committed = directive.launched;
 
-    const bool locked = machineLocksMovement(machineState);
+    const bool locked = directive.locked;
 
     const glm::vec3 up = kWorldUp;
 
@@ -900,7 +873,7 @@ void integrate(float deltaSeconds,
     {
         // ⛔G-24  docs/BrawlerMovementSimulation-guards.md
         const uint32_t remaining =
-            (machineState.m_attackEndTick > tick) ? machineState.m_attackEndTick - tick : 1u;
+            (directive.attackEndTick > tick) ? directive.attackEndTick - tick : 1u;
         // ∴D-07  docs/BrawlerMovementSimulation-rationale.md
         velocityUV =
             currentUV * (static_cast<float>(remaining - 1u) / static_cast<float>(remaining));
